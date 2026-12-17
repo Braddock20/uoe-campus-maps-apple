@@ -108,10 +108,16 @@ export default function MapView(props: MapViewProps) {
     map.on("error", (e: any) => console.error("[map]", e?.error?.message ?? e));
 
     const RAW_HIDE = ["road-case","road-network","road-labels","campus-boundary-fill","campus-boundary-line","other-buildings-fill","other-buildings-line","campus-buildings-fill","campus-buildings-line","campus-building-labels","campus-buildings-3d","campus-vegetation-fill","campus-path-lines","campus-sports-fill","campus-sports-line","verified-fill","verified-line","verified-labels"];
+    const STACK_IDS = ["stack-landcover-fill","stack-landuse-fill","stack-osm-areas-fill","stack-transport-case","stack-transport-fill","stack-transport-walk","stack-places-dot","stack-places-label"];
+    const OLD_ROADS = ["road-case","road-network"];
     const applyRaw = () => {
       const m = mapRef.current; if (!m) return;
-      const raw = propsRef.current.basemapId === "satellite";
-      for (const id of RAW_HIDE) if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", raw ? "none" : "visible");
+      const id = propsRef.current.basemapId;
+      const raw = id === "satellite";
+      const stackOn = id === "uoe-apple" || id === "hybrid";
+      for (const l of RAW_HIDE) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", raw ? "none" : "visible");
+      for (const l of STACK_IDS) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", stackOn ? "visible" : "none");
+      for (const l of OLD_ROADS) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", raw || stackOn ? "none" : "visible");
     };
     (window as any).__uoeApplyRaw = applyRaw;
     const overlay = () => {
@@ -217,6 +223,53 @@ export default function MapView(props: MapViewProps) {
             "text-halo-width": 1.6
           }
         });
+      }
+
+      // ---- stacked open data (Overture land cover / land use / transport / places + OSM areas)
+      if (!m.getSource("stack-landcover")) {
+        const hy = p.basemapId === "hybrid";
+        const before = "road-labels";
+        const S = (id: string, f: string) => m.addSource(id, { type: "geojson", data: "/data/stack/" + f + ".geojson" });
+        S("stack-landcover", "landcover"); S("stack-landuse", "landuse"); S("stack-osm-areas", "osm-areas");
+        S("stack-transport", "transport"); S("stack-places", "places");
+        m.addLayer({ id: "stack-landcover-fill", type: "fill", source: "stack-landcover", paint: {
+          "fill-color": ["match", ["get", "subtype"], "forest", "#9ccf86", "shrub", "#bcd898", "grass", "#d3e8ae", "crop", "#f1e4a3",
+            "barren", "#e7dac0", "urban", "#e4ddd0", "wetland", "#a8d7cd", "mangrove", "#8fc79a", "moss", "#c9dfb5", "snow", "#ffffff", "#e4ddd0"],
+          "fill-opacity": hy ? 0.34 : 1 } }, before);
+        m.addLayer({ id: "stack-landuse-fill", type: "fill", source: "stack-landuse", paint: {
+          "fill-color": ["match", ["get", "subtype"], "recreation", "#c6e6a8", "park", "#c6e6a8", "education", "#e6dbf2", "horticulture", "#d9e8a6",
+            "agriculture", "#f2e9ac", "residential", "#eee6d6", "protected", "#cfe6bd", "#eadfc9"],
+          "fill-opacity": hy ? 0.3 : 0.7 } }, before);
+        m.addLayer({ id: "stack-osm-areas-fill", type: "fill", source: "stack-osm-areas", paint: {
+          "fill-color": ["case", ["==", ["get", "amenity"], "parking"], "#e3e3ea", ["==", ["get", "leisure"], "pitch"], "#9fd8ad",
+            ["==", ["get", "natural"], "water"], "#aadaff", ["==", ["get", "leisure"], "playground"], "#f3d9a4", "#d3e8ae"],
+          "fill-opacity": hy ? 0.4 : 0.9 } }, before);
+        // transport network by class
+        const cls: any = ["get", "class"];
+        const major = ["motorway", "trunk", "primary"], mid = ["secondary", "tertiary"];
+        const walk = ["footway", "path", "steps", "pedestrian", "cycleway", "bridleway"];
+        m.addLayer({ id: "stack-transport-case", type: "line", source: "stack-transport",
+          filter: ["!", ["in", cls, ["literal", walk]]],
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: {
+            "line-color": hy ? "#111111" : ["case", ["in", cls, ["literal", major]], "#e0a43c", ["in", cls, ["literal", mid]], "#e0b94f", ["==", cls, "track"], "#cdb98f", "#d3c3a0"],
+            "line-width": ["interpolate", ["linear"], ["zoom"], 12, ["case", ["in", cls, ["literal", major]], 4.5, 3], 15, ["case", ["in", cls, ["literal", major]], 9, 6.5], 18, ["case", ["in", cls, ["literal", major]], 18, 13]] } }, before);
+        m.addLayer({ id: "stack-transport-fill", type: "line", source: "stack-transport",
+          filter: ["!", ["in", cls, ["literal", walk]]],
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: {
+            "line-color": ["case", ["in", cls, ["literal", major]], "#ffc766", ["in", cls, ["literal", mid]], "#ffe39a", ["==", cls, "track"], "#e9dcb9", ["==", cls, "service"], "#fbf6ea", "#ffffff"],
+            "line-width": ["interpolate", ["linear"], ["zoom"], 12, ["case", ["in", cls, ["literal", major]], 3, 1.8], 15, ["case", ["in", cls, ["literal", major]], 7, 4.6], 18, ["case", ["in", cls, ["literal", major]], 15, 10]],
+            ...(false ? {} : {}) } }, before);
+        m.addLayer({ id: "stack-transport-walk", type: "line", source: "stack-transport", minzoom: 14,
+          filter: ["in", cls, ["literal", walk]],
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": "#e2793d", "line-width": ["interpolate", ["linear"], ["zoom"], 14, 1.2, 18, 3], "line-dasharray": [2, 1.3] } }, before);
+        m.addLayer({ id: "stack-places-dot", type: "circle", source: "stack-places", minzoom: 16,
+          paint: { "circle-radius": 3.2, "circle-color": "#6b7a99", "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.2 } });
+        m.addLayer({ id: "stack-places-label", type: "symbol", source: "stack-places", minzoom: 17,
+          layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 10.5, "text-offset": [0, 0.9], "text-anchor": "top", "text-optional": true },
+          paint: { "text-color": "#5b6577", "text-halo-color": "#f9f4e8", "text-halo-width": 1.4 } });
       }
 
       if (!m.getSource("map-boundaries")) {
