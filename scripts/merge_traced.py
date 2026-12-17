@@ -222,9 +222,9 @@ def main():
             c, len(feats), len(campus[c]), kept, os.path.getsize(path) // 1024))
         if c in ("roads", "footpaths"):
             lines = []
-            max_len = 400.0 if c == "roads" else 260.0
+            max_len = 400.0 if c == "roads" else 200.0
             for f in feats:
-                if c == "footpaths" and (f.get("properties") or {}).get("area_m2", 0) > 400.0:
+                if c == "footpaths" and not (15.0 <= (f.get("properties") or {}).get("area_m2", 0) <= 400.0):
                     continue
                 cl = centreline(f, max_len_m=max_len)
                 if not cl:

@@ -121,6 +121,9 @@ export default function MapView(props: MapViewProps) {
       for (const l of STACK_IDS) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", stackOn ? "visible" : "none");
       // in Hybrid the satellite raster must stay readable: no area washes over it
       for (const l of STACK_FILL_IDS) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", stackOn && id !== "hybrid" ? "visible" : "none");
+      // the OSM ways are straight and coarse; dim them in Hybrid so the traced
+      // footpaths read instead of competing with them
+      if (m.getLayer("campus-path-lines")) m.setPaintProperty("campus-path-lines", "line-opacity", id === "hybrid" ? 0.3 : 0.95);
       if (m.getLayer("campus-boundary-fill")) {
         const camp = propsRef.current.showCampus;
         m.setLayoutProperty("campus-boundary-fill", "visibility", id === "hybrid" ? "none" : (camp ? "visible" : "none"));
