@@ -108,7 +108,7 @@ export default function MapView(props: MapViewProps) {
     map.on("error", (e: any) => console.error("[map]", e?.error?.message ?? e));
 
     const RAW_HIDE = ["road-case","road-network","road-labels","campus-boundary-fill","campus-boundary-line","other-buildings-fill","other-buildings-line","campus-buildings-fill","campus-buildings-line","campus-building-labels","campus-buildings-3d","campus-vegetation-fill","campus-path-lines","campus-sports-fill","campus-sports-line","verified-fill","verified-line","verified-labels"];
-    const STACK_IDS = ["stack-landcover-fill","stack-landuse-fill","stack-osm-areas-fill","stack-transport-case","stack-transport-fill","stack-transport-walk","stack-places-dot","stack-places-label"];
+    const STACK_IDS = ["stack-landcover-fill","stack-landuse-fill","stack-osm-areas-fill","stack-transport-case","stack-transport-fill","stack-transport-walk","stack-canopy-fill","stack-contours-line","stack-contours-label","stack-places-dot","stack-places-label"];
     const OLD_ROADS = ["road-case","road-network"];
     const applyRaw = () => {
       const m = mapRef.current; if (!m) return;
@@ -232,6 +232,7 @@ export default function MapView(props: MapViewProps) {
         const S = (id: string, f: string) => m.addSource(id, { type: "geojson", data: "/data/stack/" + f + ".geojson" });
         S("stack-landcover", "landcover"); S("stack-landuse", "landuse"); S("stack-osm-areas", "osm-areas");
         S("stack-transport", "transport"); S("stack-places", "places");
+        S("stack-canopy", "canopy"); S("stack-contours", "contours");
         m.addLayer({ id: "stack-landcover-fill", type: "fill", source: "stack-landcover", paint: {
           "fill-color": ["match", ["get", "subtype"], "forest", "#9ccf86", "shrub", "#bcd898", "grass", "#d3e8ae", "crop", "#f1e4a3",
             "barren", "#e7dac0", "urban", "#e4ddd0", "wetland", "#a8d7cd", "mangrove", "#8fc79a", "moss", "#c9dfb5", "snow", "#ffffff", "#e4ddd0"],
@@ -265,6 +266,16 @@ export default function MapView(props: MapViewProps) {
           filter: ["in", cls, ["literal", walk]],
           layout: { "line-cap": "round", "line-join": "round" },
           paint: { "line-color": "#e2793d", "line-width": ["interpolate", ["linear"], ["zoom"], 14, 1.2, 18, 3], "line-dasharray": [2, 1.3] } }, before);
+        m.addLayer({ id: "stack-canopy-fill", type: "fill", source: "stack-canopy", paint: {
+          "fill-color": ["match", ["get", "h"], 3, "#58a645", 2, "#84c063", "#b3d88e"],
+          "fill-opacity": hy ? 0.45 : 0.92 } }, "stack-transport-case");
+        m.addLayer({ id: "stack-contours-line", type: "line", source: "stack-contours", minzoom: 13,
+          paint: { "line-color": hy ? "#ffffff" : "#c6ad78", "line-opacity": hy ? 0.4 : 0.75,
+            "line-width": ["case", ["==", ["get", "major"], 1], 1.1, 0.5] } }, "stack-transport-case");
+        m.addLayer({ id: "stack-contours-label", type: "symbol", source: "stack-contours", minzoom: 15,
+          filter: ["==", ["get", "major"], 1],
+          layout: { "symbol-placement": "line", "text-field": ["concat", ["to-string", ["get", "elev"]], " m"], "text-font": ["Noto Sans Regular"], "text-size": 10 },
+          paint: { "text-color": hy ? "#ffffff" : "#9a8250", "text-halo-color": hy ? "#000000" : "#f9f4e8", "text-halo-width": 1.2 } });
         m.addLayer({ id: "stack-places-dot", type: "circle", source: "stack-places", minzoom: 16,
           paint: { "circle-radius": 3.2, "circle-color": "#6b7a99", "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.2 } });
         m.addLayer({ id: "stack-places-label", type: "symbol", source: "stack-places", minzoom: 17,
