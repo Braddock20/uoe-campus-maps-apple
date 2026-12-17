@@ -275,6 +275,11 @@ export default function App() {
         gpsActive={gps.status === "active"}
         apiOnline={apiOnline}
       />
+      <div className="layer-switch" role="group" aria-label="Map layer">
+        {[["uoe-apple","Map"],["satellite","Satellite"],["hybrid","Hybrid"]].map(([id,label]) => (
+          <button key={id} className={basemapId === id ? "on" : ""} onClick={() => setBasemapId(id)} data-testid={"layer-" + id}>{label}</button>
+        ))}
+      </div>
 
       <CategoryBar active={categories} onToggle={toggleCategory} counts={counts} />
 

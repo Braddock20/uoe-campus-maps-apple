@@ -107,6 +107,13 @@ export default function MapView(props: MapViewProps) {
     });
     map.on("error", (e: any) => console.error("[map]", e?.error?.message ?? e));
 
+    const RAW_HIDE = ["road-case","road-network","road-labels","campus-boundary-fill","campus-boundary-line","other-buildings-fill","other-buildings-line","campus-buildings-fill","campus-buildings-line","campus-building-labels","campus-buildings-3d","campus-vegetation-fill","campus-path-lines","campus-sports-fill","campus-sports-line","verified-fill","verified-line","verified-labels"];
+    const applyRaw = () => {
+      const m = mapRef.current; if (!m) return;
+      const raw = propsRef.current.basemapId === "satellite";
+      for (const id of RAW_HIDE) if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", raw ? "none" : "visible");
+    };
+    (window as any).__uoeApplyRaw = applyRaw;
     const overlay = () => {
       const m = mapRef.current;
       if (!m) return;
@@ -175,7 +182,7 @@ export default function MapView(props: MapViewProps) {
           id: "road-case", type: "line", source: "roads",
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
-            "line-color": th.roadCase,
+            "line-color": ["match", ["get", "highway"], "unclassified", (th as any).roadMajorCase || th.roadCase, "service", (th as any).roadMinorCase || th.roadCase, th.roadCase],
             "line-width": [
               "interpolate", ["linear"], ["zoom"],
               12, 3.5, 15, 7, 18, 14
@@ -187,7 +194,7 @@ export default function MapView(props: MapViewProps) {
           id: "road-network", type: "line", source: "roads",
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
-            "line-color": th.roadFill,
+            "line-color": ["match", ["get", "highway"], "unclassified", (th as any).roadMajorFill || th.roadFill, "service", (th as any).roadMinorFill || th.roadFill, th.roadFill],
             "line-width": [
               "interpolate", ["linear"], ["zoom"],
               12, 2, 15, 4.5, 18, 10
@@ -333,7 +340,7 @@ export default function MapView(props: MapViewProps) {
         m.addLayer({
           id: "campus-path-lines", type: "line", source: "campus-paths", minzoom: 13,
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": th.path, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.2, 17, 2.4], "line-opacity": 0.92 }
+          paint: { "line-color": th.path, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.4, 17, 3], "line-opacity": 0.95, ...((th as any).pathDash ? { "line-dasharray": [2, 1.4] } : {}) }
         });
       }
       
@@ -353,7 +360,7 @@ export default function MapView(props: MapViewProps) {
         });
         m.addLayer({
           id: "campus-sports-line", type: "line", source: "campus-sports",
-          paint: { "line-color": th.path, "line-width": 1, "line-opacity": 0.65 }
+          paint: { "line-color": (th as any).sportsLine || th.path, "line-width": 1.2, "line-opacity": 0.85 }
         });
       }
 
@@ -383,6 +390,7 @@ export default function MapView(props: MapViewProps) {
           paint: { "line-color": "#1a73e8", "line-width": 5.5, "line-opacity": 0.95 }
         });
       }
+      applyRaw();
     };
 
     map.on("load", () => {
