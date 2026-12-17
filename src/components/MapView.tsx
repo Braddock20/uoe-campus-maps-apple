@@ -429,6 +429,15 @@ export default function MapView(props: MapViewProps) {
     if (!m || !readyRef.current) return;
     const p = props;
 
+    const dataSources: [string, any][] = [
+      ["roads", p.roads], ["campus-buildings", p.buildings], ["campus-paths", p.paths],
+      ["campus-boundary", p.boundary], ["campus-vegetation", p.vegetation], ["campus-sports", p.sports]
+    ];
+    for (const [id, data] of dataSources) {
+      const src = m.getSource(id) as GeoJSONSource | undefined;
+      if (src && data) src.setData(data);
+    }
+
     const poiSrc = m.getSource("pois") as GeoJSONSource | undefined;
     if (poiSrc) poiSrc.setData(poisToGeojson(p.pois));
 
@@ -500,6 +509,7 @@ export default function MapView(props: MapViewProps) {
       userMarker.current = null;
     }
   }, [props.pois, props.route, props.selected, props.gps, props.showRoads, props.showCampus, props.sports, props.vegetation,
+      props.roads, props.buildings, props.paths, props.boundary,
       props.selectedCategories, props.basemapId]);
 
   // ---- basemap switching (full style swap so vector-canvas themes work)
