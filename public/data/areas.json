@@ -1,0 +1,81 @@
+{
+ "count": 9,
+ "areas": [
+  {
+   "id": "place-14219810663",
+   "name": "Califonia",
+   "kind": "suburb",
+   "lat": 0.5422407,
+   "lon": 35.3058274,
+   "source": "OpenStreetMap"
+  },
+  {
+   "id": "place-14220249877",
+   "name": "Kimumu",
+   "kind": "suburb",
+   "lat": 0.5499447,
+   "lon": 35.3023228,
+   "source": "OpenStreetMap"
+  },
+  {
+   "id": "place-14224732733",
+   "name": "Hawaii",
+   "kind": "suburb",
+   "lat": 0.542883,
+   "lon": 35.2990059,
+   "source": "OpenStreetMap"
+  },
+  {
+   "id": "place-14224732736",
+   "name": "Chepkoilel",
+   "kind": "suburb",
+   "lat": 0.5859704,
+   "lon": 35.3075232,
+   "source": "OpenStreetMap"
+  },
+  {
+   "id": "place-14224732735",
+   "name": "Marura",
+   "kind": "suburb",
+   "lat": 0.551138,
+   "lon": 35.3331352,
+   "source": "OpenStreetMap"
+  },
+  {
+   "id": "area-295051324",
+   "name": "",
+   "kind": "stadium",
+   "label": "Stadium",
+   "lat": 0.5715522000000001,
+   "lon": 35.30638475,
+   "source": "OpenStreetMap"
+  },
+  {
+   "id": "area-295051325",
+   "name": "",
+   "kind": "track",
+   "label": "Athletics track",
+   "lat": 0.5715490818181818,
+   "lon": 35.306363363636365,
+   "source": "OpenStreetMap"
+  },
+  {
+   "id": "area-908889163",
+   "name": "Test area",
+   "kind": "park",
+   "label": "Park",
+   "lat": 0.5414675,
+   "lon": 35.322225125,
+   "source": "OpenStreetMap"
+  },
+  {
+   "id": "area-1431024471",
+   "name": "Equator Flowers Kenya Limited",
+   "kind": "greenhouse_horticulture",
+   "label": "Greenhouse",
+   "lat": 0.5669948312499999,
+   "lon": 35.32387316250001,
+   "source": "OpenStreetMap"
+  }
+ ]
+}

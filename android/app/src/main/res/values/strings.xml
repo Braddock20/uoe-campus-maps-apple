@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">UoE Campus Maps</string>
+    <string name="layer_buildings">Buildings</string>
+    <string name="layer_campus">Campus verified</string>
+    <string name="layer_paths">Paths</string>
+    <string name="basemap_streets">Streets</string>
+    <string name="basemap_satellite">Satellite</string>
+    <string name="basemap_hybrid">Hybrid</string>
+</resources>

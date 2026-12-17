@@ -1,0 +1,115 @@
+row,kind,osm_id,current_label,category,latitude,longitude,name_to_record,address_to_record,phone_to_record,opening_hours_to_record,entrance_lat,entrance_lon,notes
+1,campus_building,way/295051327,yes,Campus,0.571664,35.303320,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+2,campus_building,way/295051328,yes,Campus,0.571086,35.303624,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+3,campus_building,way/295051329,yes,Campus,0.571064,35.303479,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+4,campus_building,way/295051330,yes,Campus,0.571085,35.304623,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+5,campus_building,way/295051331,yes,Campus,0.571540,35.303917,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+6,campus_building,way/295051332,yes,Campus,0.571898,35.303660,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+7,campus_building,way/295051333,yes,Campus,0.571944,35.303908,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+8,campus_building,way/295051334,yes,Campus,0.572354,35.303762,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+9,campus_building,way/295051337,yes,Campus,0.576565,35.304552,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+10,campus_building,way/295051338,yes,Campus,0.576556,35.305029,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+11,campus_building,way/295051339,yes,Campus,0.576246,35.304801,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+12,campus_building,way/295051340,yes,Campus,0.576352,35.305357,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+13,campus_building,way/295051341,yes,Campus,0.576583,35.305651,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+14,campus_building,way/295051342,yes,Campus,0.577462,35.305204,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+15,campus_building,way/295051345,yes,Campus,0.577198,35.305524,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+16,campus_building,way/295051347,yes,Campus,0.577789,35.304806,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+17,campus_building,way/295051353,yes,Campus,0.577919,35.305486,,,,,,,Building footprint already mapped in OSM. Record the official name and the main entrance coordinate.
+18,unnamed_poi,node/13447042963,Fuel station,Transport,0.553719,35.315667,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+19,unnamed_poi,way/295051324,Stadium,Nature,0.571552,35.306385,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+20,unnamed_poi,way/295051325,Athletics track,Nature,0.571549,35.306363,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+21,unnamed_poi,way/295051337,Hostel,Accommodation,0.576565,35.304553,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+22,unnamed_poi,way/295051338,Hostel,Accommodation,0.576556,35.305030,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+23,unnamed_poi,way/295051339,Hostel,Accommodation,0.576246,35.304802,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+24,unnamed_poi,way/295051340,Hostel,Accommodation,0.576352,35.305357,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+25,unnamed_poi,way/295051341,Hostel,Accommodation,0.576583,35.305650,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+26,unnamed_poi,way/295051342,Hostel,Accommodation,0.577463,35.305202,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+27,unnamed_poi,way/295051345,Clinic,Healthcare,0.577198,35.305522,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+28,unnamed_poi,way/295051347,Hostel,Accommodation,0.577789,35.304805,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+29,unnamed_poi,way/295051353,Hostel,Accommodation,0.577920,35.305485,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+30,unnamed_poi,way/1004285390,Parking,Transport,0.580595,35.304721,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+31,unnamed_poi,way/1004285391,Parking,Transport,0.580098,35.307104,,,,,,,Classified in OSM but unnamed. Record the real name and the street address.
+32,poi_details,node/11710906769,Kiplombe Muslim cemetery,Attraction,0.564910,35.281656,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+33,poi_details,node/5392739324,Shell,Transport,0.540157,35.296916,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+34,poi_details,node/13447042960,Calman Medical Centre,Healthcare,0.541865,35.302125,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+35,poi_details,node/13447042961,Rubis,Transport,0.543277,35.303116,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+36,poi_details,node/14219810663,Califonia,Services,0.542241,35.305827,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+37,poi_details,node/14220249877,Kimumu,Services,0.549945,35.302323,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+38,poi_details,node/14224732733,Hawaii,Services,0.542883,35.299006,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+39,poi_details,node/13409745001,Joan place,Accommodation,0.541350,35.310395,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+40,poi_details,node/13516362901,Joan,Accommodation,0.541292,35.310431,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+41,poi_details,node/13447042962,Kimumu,Transport,0.552982,35.311078,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+42,poi_details,node/14224732736,Chepkoilel,Services,0.585970,35.307523,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+43,poi_details,node/8439105619,plantation,Nature,0.543529,35.322871,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+44,poi_details,node/13447042964,Galana Energies,Transport,0.559279,35.328600,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+45,poi_details,node/14224732735,Marura,Services,0.551138,35.333135,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+46,poi_details,way/169499869,Eldoret-Soy,Services,0.533649,35.274602,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+47,poi_details,way/252148152,Eldoret-Soy,Services,0.561294,35.270543,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+48,poi_details,way/241554917,Eldoret Airstrip,Transport,0.536495,35.282301,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+49,poi_details,way/1248896583,Eldoret-Iten Road,Services,0.594804,35.384689,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+50,poi_details,way/171569878,University of Eldoret,Education,0.576243,35.304911,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+51,poi_details,way/199396011,Kitale-Cherangani Road,Services,0.605149,35.309676,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+52,poi_details,way/244386487,Barabara pili,Services,0.555476,35.318437,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+53,poi_details,way/908889163,Test area,Nature,0.541467,35.322225,,,,,,,"Name and position are known. Fill in the address, phone and opening hours."
+54,poi_details,way/1431024471,Equator Flowers Kenya Limited,Services,0.566995,35.323873,,,+254 20 2141 289,,,,"Name and position are known. Fill in the address, phone and opening hours."
+55,footpath,way/295051335,footway,Campus,0.573935,35.304794,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+56,footpath,way/1004285393,service,Campus,0.574178,35.304839,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+57,footpath,way/171569880,service,Campus,0.579010,35.306265,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+58,footpath,way/171569881,service,Campus,0.581778,35.306521,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+59,footpath,way/171569882,service,Campus,0.579233,35.306797,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+60,footpath,way/171569883,service,Campus,0.579932,35.306837,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+61,footpath,way/171569884,service,Campus,0.577584,35.306048,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+62,footpath,way/171569885,service,Campus,0.578175,35.305479,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+63,footpath,way/171569886,service,Campus,0.576610,35.304805,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+64,footpath,way/171569887,service,Campus,0.576735,35.305340,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+65,footpath,way/295051336,footway,Campus,0.576595,35.305418,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+66,footpath,way/1004285387,service,Campus,0.579438,35.306284,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+67,footpath,way/1004285388,service,Campus,0.580580,35.304753,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+68,footpath,way/1004285389,service,Campus,0.580505,35.304730,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+69,footpath,way/1004285394,service,Campus,0.578915,35.307162,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+70,footpath,way/1004285395,service,Campus,0.580610,35.305673,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+71,footpath,way/1004285396,service,Campus,0.581005,35.305800,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+72,footpath,way/1004285397,service,Campus,0.580382,35.305029,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+73,footpath,way/171569879,service,Campus,0.581270,35.307795,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+74,footpath,way/171569888,service,Campus,0.582290,35.307755,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+75,footpath,way/1004285392,service,Campus,0.580045,35.307070,,,,,,,Mapped footway. Confirm it is open to students and note any gate or step-free access issues.
+76,academic_unit,school-of-agriculture-and-biotechnology,School of Agriculture and Biotechnology,school,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+77,academic_unit,school-of-arts-and-social-sciences,School of Arts and Social Sciences,school,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+78,academic_unit,school-of-business-economics-and-management-sciences,School of Business Economics and Management Sciences,school,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+79,academic_unit,school-of-education,School of Education,school,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+80,academic_unit,school-of-engineering,School of Engineering,school,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+81,academic_unit,school-of-environmental-sciences-and-natural-resource-management,School of Environmental Sciences and Natural Resource Management,school,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+82,academic_unit,school-of-health-sciences-and-wellness,School of Health Sciences and Wellness,school,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+83,academic_unit,school-of-science,School of Science,school,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+84,academic_unit,department-of-agriculture-economics-and-rural-development,Department of Agriculture Economics and Rural Development,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+85,academic_unit,department-of-animal-science,Department of Animal Science,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+86,academic_unit,department-of-biotechnology,Department of Biotechnology,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+87,academic_unit,department-of-family-and-consumer-sciences,Department of Family and Consumer Sciences,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+88,academic_unit,department-of-seed-crop-and-horticultural-sciences,Department of Seed Crop and Horticultural Sciences,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+89,academic_unit,department-of-soil-science,Department of Soil Science,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+90,academic_unit,department-of-communication-languages-and-literature,"Department of Communication, Languages and Literature",department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+91,academic_unit,department-of-development-studies-and-quantitative-skills,Department of Development Studies and Quantitative Skills,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+92,academic_unit,department-of-applied-economics,Department of Applied Economics,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+93,academic_unit,department-of-business-management,Department of Business Management,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+94,academic_unit,department-of-hotel-hospitality-management,Department of Hotel & Hospitality Management,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+95,academic_unit,department-of-tourism-tours-and-travel-management,Department of Tourism Tours and Travel Management,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+96,academic_unit,department-of-centre-for-teacher-education,Department of Centre for Teacher Education,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+97,academic_unit,department-of-curriculum-instruction-and-educational-media,Department of Curriculum Instruction and Educational Media,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+98,academic_unit,department-of-educational-foundations,Department of Educational Foundations,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+99,academic_unit,department-of-educational-management,Department of Educational Management,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+100,academic_unit,department-of-educational-psychology-and-special-needs-education,Department of Educational Psychology and Special Needs Education,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+101,academic_unit,department-of-social-sciences,Department of Social Sciences,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+102,academic_unit,department-of-technology-education,Department of Technology Education,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+103,academic_unit,department-of-agricultural-and-bio-systems-engineering,Department of Agricultural and Bio-systems Engineering,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+104,academic_unit,department-of-civil-and-structural-engineering,Department of Civil and Structural Engineering,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+105,academic_unit,department-of-mechanical-and-production-engineering,Department of Mechanical and Production Engineering,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+106,academic_unit,department-of-environmental-planning-sustainability-and-geo-informatics,Department of Environmental Planning Sustainability and Geo-informatics,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+107,academic_unit,department-of-environmental-science,Department of Environmental Science,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+108,academic_unit,department-of-fisheries-and-aquatic-science,Department of Fisheries and Aquatic Science,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+109,academic_unit,department-of-forestry-and-wood-science,Department of Forestry and Wood Science,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+110,academic_unit,department-of-wildlife-management,Department of Wildlife Management,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+111,academic_unit,department-of-biological-sciences,Department of Biological Sciences,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+112,academic_unit,department-of-chemistry-and-biochemistry,Department of Chemistry and Biochemistry,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+113,academic_unit,department-of-mathematics-and-computer-science,Department of Mathematics and Computer Science,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.
+114,academic_unit,department-of-physics,Department of Physics,department,,,,,,,,,Official unit published by the University of Eldoret. Record which building houses it.

@@ -1,0 +1,122 @@
+import type { Area, Poi, Unit } from "./types";
+import { inBbox } from "./geo";
+
+const ENV = (import.meta as any).env ?? {};
+export const API_BASE: string = (ENV.VITE_API_BASE || "").replace(/\/$/, "");
+export const GOOGLE_KEY: string = ENV.VITE_GOOGLE_MAPS_API_KEY || "";
+
+let staticPois: Poi[] | null = null;
+let staticUnits: Unit[] | null = null;
+let staticAreas: Area[] | null = null;
+
+async function json<T>(url: string, fallback: T): Promise<T> {
+  try {
+    const res = await fetch(url, { headers: { Accept: "application/json" } });
+    if (!res.ok) return fallback;
+    return (await res.json()) as T;
+  } catch { return fallback; }
+}
+
+/** Static dataset shipped with the app - always available, even if the API is down. */
+export async function loadStaticPois(): Promise<Poi[]> {
+  if (staticPois) return staticPois;
+  const data = await json<any>("/data/pois.json", null);
+  staticPois = (data?.pois ?? []).map((p: any) => ({ ...p, verified: p.verified ?? true }));
+  return staticPois!;
+}
+
+export async function loadStaticUnits(): Promise<Unit[]> {
+  if (staticUnits) return staticUnits;
+  const data = await json<any>("/data/campus-units.json", null);
+  staticUnits = data?.units ?? [];
+  return staticUnits!;
+}
+
+export async function loadStaticAreas(): Promise<Area[]> {
+  if (staticAreas) return staticAreas;
+  const data = await json<any>("/data/areas.json", null);
+  staticAreas = data?.areas ?? [];
+  return staticAreas!;
+}
+
+export interface PoiQuery {
+  bbox?: number[];
+  categories?: string[];
+  q?: string;
+}
+
+/**
+ * Points of interest for the current viewport.
+ * Prefers the D1-backed API (fresh, includes community submissions once
+ * approved) and falls back to the bundled OSM dataset.
+ */
+export async function loadPois(query: PoiQuery = {}): Promise<{ pois: Poi[]; source: "api" | "static" }> {
+  if (API_BASE) {
+    try {
+      const p = new URL(API_BASE + "/api/pois");
+      if (query.bbox) p.searchParams.set("bbox", query.bbox.map(n => n.toFixed(5)).join(","));
+      if (query.categories?.length) p.searchParams.set("categories", query.categories.join(","));
+      if (query.q) p.searchParams.set("q", query.q);
+      const res = await fetch(p.toString(), { headers: { Accept: "application/json" } });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.features)) return { pois: data.features, source: "api" };
+      }
+    } catch { /* fall through to the bundled dataset */ }
+  }
+  const all = await loadStaticPois();
+  let pois = all;
+  if (query.bbox) pois = pois.filter(p => inBbox(p.lon, p.lat, query.bbox!));
+  if (query.categories?.length) pois = pois.filter(p => query.categories!.includes(p.category));
+  if (query.q) {
+    const q = query.q.toLowerCase();
+    pois = pois.filter(p => (p.name + " " + p.label + " " + p.subcategory + " " + p.address).toLowerCase().includes(q));
+  }
+  return { pois, source: "static" };
+}
+
+export async function loadUnits(): Promise<Unit[]> {
+  if (API_BASE) {
+    try {
+      const res = await fetch(API_BASE + "/api/units", { headers: { Accept: "application/json" } });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.units)) { staticUnits = data.units; return data.units; }
+      }
+    } catch { /* fall through */ }
+  }
+  return loadStaticUnits();
+}
+
+export interface Submission {
+  name: string;
+  category: string;
+  lat: number;
+  lon: number;
+  note?: string;
+  contact?: string;
+}
+
+export async function submitPlace(s: Submission): Promise<{ ok: boolean; id?: string; error?: string }> {
+  if (!API_BASE) return { ok: false, error: "The report service is not configured for this deployment." };
+  try {
+    const res = await fetch(API_BASE + "/api/submissions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(s)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: data?.error || "The report could not be sent." };
+    return { ok: true, id: data?.id };
+  } catch {
+    return { ok: false, error: "Network error while sending the report." };
+  }
+}
+
+export async function apiHealth(): Promise<any | null> {
+  if (!API_BASE) return null;
+  try {
+    const res = await fetch(API_BASE + "/api/health");
+    return res.ok ? await res.json() : null;
+  } catch { return null; }
+}

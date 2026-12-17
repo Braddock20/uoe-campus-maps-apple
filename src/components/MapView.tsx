@@ -1,0 +1,522 @@
+import { useEffect, useRef } from "react";
+import maplibregl, { Map, Marker, GeoJSONSource } from "maplibre-gl";
+import type { Area, GpsState, Poi, Route } from "../types";
+import { BASEMAPS, buildStyle, loadPoiIcons, poiIconExpression, slug, overlayTheme } from "../mapStyle";
+import { bboxOf, clampCenterToOuter } from "../geo";
+
+export interface MapViewProps {
+  pois: Poi[];
+  areas: Area[];
+  buildings: any;
+  paths: any;
+  roads: any;
+  boundary: any;
+  sports: any;
+  vegetation: any;
+  pathsData: any;
+  route: Route | null;
+  selected: Poi | null;
+  gps: GpsState;
+  basemapId: string;
+  showRoads: boolean;
+  showCampus: boolean;
+  selectedCategories: string[];
+  onSelectPoi: (p: Poi) => void;
+  onMapClick: (lon: number, lat: number) => void;
+  onViewportChange: (bbox: number[]) => void;
+  onBasemapChange: (id: string) => void;
+}
+
+function poisToGeojson(pois: Poi[]): any {
+  return {
+    type: "FeatureCollection",
+    features: pois.map(p => ({
+      type: "Feature",
+      id: p.id,
+      geometry: { type: "Point", coordinates: [p.lon, p.lat] },
+      properties: {
+        id: p.id, name: p.name, label: p.label || p.name,
+        category: p.category, subcategory: p.subcategory || "",
+        campus: p.campus ? 1 : 0, source: p.source
+      }
+    }))
+  };
+}
+
+function areasToGeojson(areas: Area[]): any {
+  return {
+    type: "FeatureCollection",
+    features: areas.map(a => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [a.lon, a.lat] },
+      properties: { name: a.name || a.label || a.kind, kind: a.kind }
+    }))
+  };
+}
+
+function circlePolygon(lon: number, lat: number, radius: number): any {
+  const steps = 64;
+  const coords: number[][] = [];
+  const dLat = radius / 111320;
+  const dLon = radius / (111320 * Math.cos((lat * Math.PI) / 180));
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    coords.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]);
+  }
+  return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [coords] } };
+}
+
+export default function MapView(props: MapViewProps) {
+  const node = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<Map | null>(null);
+  const readyRef = useRef(false);
+  const iconsRef = useRef(false);
+  const selectedMarker = useRef<Marker | null>(null);
+  const userMarker = useRef<Marker | null>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
+
+  // ---- create the map once
+  useEffect(() => {
+    if (!node.current || mapRef.current) return;
+    const basemap = BASEMAPS.find(b => b.id === props.basemapId) ?? BASEMAPS[0];
+    const map = new maplibregl.Map({
+      container: node.current,
+      style: buildStyle(basemap),
+      center: [35.30556, 0.577198],
+      zoom: 13.4,
+      minZoom: 12.8,
+      maxZoom: 20,
+      maxBounds: [
+        [35.284897700011385, 0.5565367484652511],
+        [35.326222299988615, 0.597859251534749],
+      ],
+      attributionControl: { compact: false },
+      cooperativeGestures: false
+    });
+    mapRef.current = map;
+    (window as any).__uoeMap = map;
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "bottom-right");
+    map.addControl(new maplibregl.ScaleControl({ maxWidth: 110, unit: "metric" }), "bottom-left");
+    map.on("moveend", () => {
+      const c = map.getCenter();
+      const [lon, lat] = clampCenterToOuter(c.lng, c.lat);
+      if (Math.abs(lon - c.lng) > 1e-7 || Math.abs(lat - c.lat) > 1e-7) {
+        map.setCenter([lon, lat]);
+      }
+    });
+    map.on("error", (e: any) => console.error("[map]", e?.error?.message ?? e));
+
+    const overlay = () => {
+      const m = mapRef.current;
+      if (!m) return;
+      const p = propsRef.current;
+
+      if (!m.getSource("pois")) {
+        m.addSource("pois", { type: "geojson", data: poisToGeojson(p.pois) });
+        m.addLayer({
+          id: "poi-icons", type: "symbol", source: "pois",
+          layout: {
+            "icon-image": poiIconExpression(),
+            "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.7, 15, 0.95, 18, 1.2],
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true,
+            "icon-anchor": "center"
+          }
+        });
+        m.addLayer({
+          id: "poi-labels", type: "symbol", source: "pois",
+          minzoom: 15,
+          layout: {
+            // Unnamed OpenStreetMap places still get a descriptive label
+            // ("Hostel", "Fuel station") instead of an empty name.
+            "text-field": ["case", ["==", ["get", "name"], ""], ["get", "label"], ["get", "name"]],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 11,
+            "text-offset": [0, 1.3],
+            "text-anchor": "top",
+            "text-allow-overlap": false,
+            "text-optional": true
+          },
+          paint: {
+            "text-color": "#3a3a3c",
+            "text-halo-color": "#f5f2eb",
+            "text-halo-width": 1.8
+          }
+        });
+      } else {
+        (m.getSource("pois") as GeoJSONSource).setData(poisToGeojson(p.pois));
+      }
+
+      if (!m.getSource("areas")) {
+        m.addSource("areas", { type: "geojson", data: areasToGeojson(p.areas) });
+        m.addLayer({
+          id: "area-labels", type: "symbol", source: "areas",
+          maxzoom: 16,
+          layout: {
+            "text-field": ["get", "name"],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 12,
+            "text-transform": "uppercase",
+            "text-letter-spacing": 0.08
+          },
+          paint: { "text-color": "#5f6368", "text-halo-color": "#ffffff", "text-halo-width": 1.5 }
+        });
+      } else {
+        (m.getSource("areas") as GeoJSONSource).setData(areasToGeojson(p.areas));
+      }
+
+      const th = overlayTheme(p.basemapId);
+
+      if (!m.getSource("roads")) {
+        m.addSource("roads", { type: "geojson", data: p.roads });
+        // Soft casing under white road surface
+        m.addLayer({
+          id: "road-case", type: "line", source: "roads",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: {
+            "line-color": th.roadCase,
+            "line-width": [
+              "interpolate", ["linear"], ["zoom"],
+              12, 3.5, 15, 7, 18, 14
+            ],
+            "line-opacity": 1
+          }
+        });
+        m.addLayer({
+          id: "road-network", type: "line", source: "roads",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: {
+            "line-color": th.roadFill,
+            "line-width": [
+              "interpolate", ["linear"], ["zoom"],
+              12, 2, 15, 4.5, 18, 10
+            ],
+            "line-opacity": 1
+          }
+        });
+        m.addLayer({
+          id: "road-labels", type: "symbol", source: "roads", minzoom: 14,
+          layout: {
+            "symbol-placement": "line",
+            "text-field": ["get", "name"],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 11,
+            "text-max-angle": 30
+          },
+          paint: {
+            "text-color": th.label,
+            "text-halo-color": th.labelHalo,
+            "text-halo-width": 1.6
+          }
+        });
+      }
+
+      if (!m.getSource("map-boundaries")) {
+        m.addSource("map-boundaries", { type: "geojson", data: "/data/map-boundaries.geojson" });
+        m.addLayer({
+          id: "map-boundaries-line", type: "line", source: "map-boundaries",
+          layout: { visibility: (window as any).__uoeShowBounds ? "visible" : "none" },
+          paint: {
+            "line-color": ["match", ["get", "name"], "inner", "#1a73e8", "outer", "#ea4335", "#888"],
+            "line-width": 1.5,
+            "line-dasharray": [2, 2],
+            "line-opacity": 0.7
+          }
+        });
+      }
+
+      if (!m.getSource("campus-boundary")) {
+        m.addSource("campus-boundary", { type: "geojson", data: p.boundary });
+        m.addLayer({
+          id: "campus-boundary-fill", type: "fill", source: "campus-boundary",
+          paint: { "fill-color": th.vegetation, "fill-opacity": 0.14 }
+        });
+        m.addLayer({
+          id: "campus-boundary-line", type: "line", source: "campus-boundary",
+          layout: { "line-join": "round" },
+          paint: { "line-color": th.boundary, "line-width": 1.2, "line-dasharray": [4, 3], "line-opacity": 0.6 }
+        });
+      }
+
+      if (!m.getSource("campus-buildings")) {
+        m.addSource("campus-buildings", { type: "geojson", data: p.buildings });
+        // All buildings (surroundings) — visible from z13
+        m.addLayer({
+          id: "other-buildings-fill", type: "fill", source: "campus-buildings",
+          minzoom: 13,
+          filter: ["!=", ["get", "zone"], "outside"],
+          paint: {
+            "fill-color": (th as any).otherBuildingFill || "#ddd6cb",
+            "fill-opacity": ["case", ["==", ["get", "zone"], "outer"], 0.4, 0.95]
+          }
+        });
+        m.addLayer({
+          id: "other-buildings-line", type: "line", source: "campus-buildings",
+          minzoom: 14,
+          filter: ["==", ["get", "campus"], 0],
+          layout: { "line-join": "round" },
+          paint: { "line-color": th.buildingLine, "line-width": 0.7, "line-opacity": 0.9 }
+        });
+        // Campus core buildings — stronger blue
+        m.addLayer({
+          id: "campus-buildings-fill", type: "fill", source: "campus-buildings",
+          minzoom: 13,
+          filter: ["==", ["get", "campus"], 1],
+          paint: { "fill-color": th.campusBuildingFill, "fill-opacity": 0.98 }
+        });
+        m.addLayer({
+          id: "campus-buildings-line", type: "line", source: "campus-buildings",
+          minzoom: 13,
+          filter: ["==", ["get", "campus"], 1],
+          layout: { "line-join": "round" },
+          paint: { "line-color": th.campusBuildingLine, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.6, 17, 1.2], "line-opacity": 1 }
+        });
+        m.addLayer({
+          id: "campus-building-labels", type: "symbol", source: "campus-buildings",
+          minzoom: 15,
+          filter: ["all", ["==", ["get", "campus"], 1], ["!=", ["get", "name"], ""]],
+          layout: {
+            "text-field": ["coalesce", ["get", "name"], ["get", "label"]],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 11,
+            "text-allow-overlap": false,
+            "text-optional": true
+          },
+          paint: { "text-color": th.label, "text-halo-color": th.labelHalo, "text-halo-width": 1.8 }
+        });
+        m.addLayer({
+          id: "campus-buildings-3d", type: "fill-extrusion", source: "campus-buildings",
+          minzoom: 16, filter: ["==", ["get", "campus"], 1], layout: {},
+          paint: {
+            "fill-extrusion-color": th.campusBuildingFill,
+            "fill-extrusion-height": ["*", ["coalesce", ["get", "levels"], 1], 7],
+            "fill-extrusion-opacity": (th as any).flat ? 0 : 0.7,
+            "fill-extrusion-base": 0
+          }
+        });
+      }
+
+      // Verified named facilities (gold outline)
+      if (!m.getSource("campus-verified")) {
+        m.addSource("campus-verified", {
+          type: "geojson",
+          data: "/data/campus-verified.geojson"
+        });
+        m.addLayer({
+          id: "verified-fill", type: "fill", source: "campus-verified",
+          minzoom: 14,
+          filter: ["==", ["geometry-type"], "Polygon"],
+          paint: { "fill-color": th.verifiedFill, "fill-opacity": 0.55 }
+        });
+        m.addLayer({
+          id: "verified-line", type: "line", source: "campus-verified",
+          minzoom: 14,
+          filter: ["==", ["geometry-type"], "Polygon"],
+          paint: { "line-color": th.verifiedLine, "line-width": 1.4 }
+        });
+        m.addLayer({
+          id: "verified-labels", type: "symbol", source: "campus-verified",
+          minzoom: 14.5,
+          layout: {
+            "text-field": ["get", "name"],
+            "text-font": ["Noto Sans Bold"],
+            "text-size": 12,
+            "text-optional": true
+          },
+          paint: { "text-color": th.label, "text-halo-color": th.labelHalo, "text-halo-width": 1.8 }
+        });
+      }
+
+      if (!m.getSource("campus-paths")) {
+        m.addSource("campus-paths", { type: "geojson", data: p.paths });
+        m.addLayer({
+          id: "campus-path-lines", type: "line", source: "campus-paths", minzoom: 13,
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": th.path, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.2, 17, 2.4], "line-opacity": 0.92 }
+        });
+      }
+      
+      if (!m.getSource("campus-vegetation") && p.vegetation) {
+        m.addSource("campus-vegetation", { type: "geojson", data: p.vegetation });
+        m.addLayer({
+          id: "campus-vegetation-fill", type: "fill", source: "campus-vegetation",
+          paint: { "fill-color": th.vegetation, "fill-opacity": th.vegetationOpacity }
+        }, "campus-buildings-fill");
+      }
+
+      if (!m.getSource("campus-sports") && p.sports) {
+        m.addSource("campus-sports", { type: "geojson", data: p.sports });
+        m.addLayer({
+          id: "campus-sports-fill", type: "fill", source: "campus-sports",
+          paint: { "fill-color": th.sports, "fill-opacity": 0.82 }
+        });
+        m.addLayer({
+          id: "campus-sports-line", type: "line", source: "campus-sports",
+          paint: { "line-color": th.path, "line-width": 1, "line-opacity": 0.65 }
+        });
+      }
+
+
+      if (!m.getSource("user-accuracy")) {
+        m.addSource("user-accuracy", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m.addLayer({
+          id: "user-accuracy-fill", type: "fill", source: "user-accuracy",
+          paint: { "fill-color": "#1a73e8", "fill-opacity": 0.13 }
+        });
+        m.addLayer({
+          id: "user-accuracy-line", type: "line", source: "user-accuracy",
+          paint: { "line-color": "#1a73e8", "line-width": 1, "line-opacity": 0.4 }
+        });
+      }
+
+      if (!m.getSource("active-route")) {
+        m.addSource("active-route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m.addLayer({
+          id: "active-route-casing", type: "line", source: "active-route",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.85 }
+        });
+        m.addLayer({
+          id: "active-route-line", type: "line", source: "active-route",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": "#1a73e8", "line-width": 5.5, "line-opacity": 0.95 }
+        });
+      }
+    };
+
+    map.on("load", () => {
+      overlay();
+      loadPoiIcons(map, () => {
+        iconsRef.current = true;
+        // MapLibre repaints symbol layers once their sprites are registered.
+      });
+      readyRef.current = true;
+    });
+
+    map.on("styledata", () => {
+      // a basemap switch wipes custom layers: put them back
+      if (readyRef.current) overlay();
+    });
+
+    map.on("moveend", () => {
+      propsRef.current.onViewportChange(bboxOf(map, 0.15));
+    });
+
+    map.on("click", (e: any) => {
+      const p = propsRef.current;
+      if (e.defaultPrevented) return;
+      p.onMapClick(e.lngLat.lng, e.lngLat.lat);
+    });
+
+    map.on("click", "poi-icons", (e: any) => {
+      e.preventDefault();
+      const f = e.features?.[0];
+      if (!f) return;
+      const p = propsRef.current;
+      const found = p.pois.find(x => x.id === f.properties?.id);
+      if (found) p.onSelectPoi(found);
+    });
+    map.on("mouseenter", "poi-icons", () => { map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseleave", "poi-icons", () => { map.getCanvas().style.cursor = ""; });
+
+    return () => { map.remove(); mapRef.current = null; };
+  }, []);
+
+  // ---- react to prop changes
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !readyRef.current) return;
+    const p = props;
+
+    const poiSrc = m.getSource("pois") as GeoJSONSource | undefined;
+    if (poiSrc) poiSrc.setData(poisToGeojson(p.pois));
+
+    // category / zoom filtering
+    const cats = p.selectedCategories?.length
+      ? ["in", ["get", "category"], ["literal", p.selectedCategories]]
+      : null;
+    const z = m.getZoom();
+    const zoomMin: any = z < 13 ? ["in", ["get", "category"], ["literal", ["Transport", "Accommodation", "Food", "Shopping"]]]
+      : z < 15 ? null
+      : null;
+    const filter: any = (cats && zoomMin) ? ["all", cats, zoomMin] : (cats || zoomMin);
+    if (m.getLayer("poi-icons")) m.setFilter("poi-icons", filter);
+
+    if (m.getLayer("road-network")) m.setLayoutProperty("road-network", "visibility", p.showRoads ? "visible" : "none");
+    if (m.getLayer("road-case")) m.setLayoutProperty("road-case", "visibility", p.showRoads ? "visible" : "none");
+    if (m.getLayer("road-labels")) m.setLayoutProperty("road-labels", "visibility", p.showRoads ? "visible" : "none");
+    for (const id of ["campus-boundary-fill", "campus-boundary-line", "campus-buildings-fill",
+                      "campus-buildings-line", "campus-buildings-3d", "campus-buildings-labels",
+                      "other-buildings-fill", "other-buildings-line", "verified-fill", "verified-line", "verified-labels",
+                      "campus-path-lines"]) {
+      if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", p.showCampus ? "visible" : "none");
+    }
+
+    // route
+    const rs = m.getSource("active-route") as GeoJSONSource | undefined;
+    if (rs) {
+      rs.setData(p.route
+        ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: p.route.geometry } }
+        : { type: "FeatureCollection", features: [] });
+    }
+
+    // selected marker
+    if (p.selected) {
+      const el = document.createElement("div");
+      el.className = "pin-selected";
+      el.innerHTML = '<div class="pin-body"></div>';
+      if (!selectedMarker.current) {
+        selectedMarker.current = new Marker({ element: el, anchor: "bottom" })
+          .setLngLat([p.selected.lon, p.selected.lat]).addTo(m);
+      } else {
+        selectedMarker.current.setLngLat([p.selected.lon, p.selected.lat]);
+      }
+    } else if (selectedMarker.current) {
+      selectedMarker.current.remove();
+      selectedMarker.current = null;
+    }
+
+    // user marker + accuracy
+    const g = p.gps.position;
+    if (g) {
+      const el = document.createElement("div");
+      el.className = "pin-user";
+      el.innerHTML = '<div class="user-dot"></div><div class="user-pulse"></div>';
+      if (!userMarker.current) {
+        userMarker.current = new Marker({ element: el, anchor: "center" })
+          .setLngLat([g.lon, g.lat]).addTo(m);
+      } else {
+        userMarker.current.setLngLat([g.lon, g.lat]);
+      }
+      const acc = m.getSource("user-accuracy") as GeoJSONSource | undefined;
+      if (acc) {
+        acc.setData(g.accuracy > 0
+          ? circlePolygon(g.lon, g.lat, g.accuracy)
+          : { type: "FeatureCollection", features: [] });
+      }
+    } else if (userMarker.current) {
+      userMarker.current.remove();
+      userMarker.current = null;
+    }
+  }, [props.pois, props.route, props.selected, props.gps, props.showRoads, props.showCampus, props.sports, props.vegetation,
+      props.selectedCategories, props.basemapId]);
+
+  // ---- basemap switching (full style swap so vector-canvas themes work)
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !readyRef.current) return;
+    const b = BASEMAPS.find(x => x.id === props.basemapId) ?? BASEMAPS[0];
+    // Raster-to-raster: fast tile swap when possible
+    const src = m.getSource("basemap") as any;
+    if (b.kind === "raster" && src?.setTiles && b.tiles) {
+      src.setTiles(b.tiles);
+      return;
+    }
+    // Otherwise rebuild style (vector canvas <-> raster). Overlays re-added on style.load.
+    iconsRef.current = false;
+    m.setStyle(buildStyle(b) as any);
+  }, [props.basemapId]);
+
+  return <div ref={node} className="map-canvas" data-testid="map-canvas" />;
+}

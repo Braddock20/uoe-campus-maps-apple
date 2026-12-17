@@ -1,0 +1,425 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "gate-main",
+      "properties": {
+        "id": "gate-main",
+        "name": "Main Gate / University Gate",
+        "label": "Main Gate / University Gate",
+        "category": "Campus",
+        "subcategory": "Gate",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3068,
+          0.5809
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "gate-b",
+      "properties": {
+        "id": "gate-b",
+        "name": "University of Eldoret Gate B",
+        "label": "University of Eldoret Gate B",
+        "category": "Campus",
+        "subcategory": "Gate",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3085,
+          0.574
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "gate-c",
+      "properties": {
+        "id": "gate-c",
+        "name": "University Gate C",
+        "label": "University Gate C",
+        "category": "Campus",
+        "subcategory": "Gate",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3075,
+          0.5825
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "library",
+      "properties": {
+        "id": "library",
+        "name": "New University Library",
+        "label": "New University Library",
+        "category": "Education",
+        "subcategory": "Library",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3062,
+          0.5806
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "forestry-bldg",
+      "properties": {
+        "id": "forestry-bldg",
+        "name": "Forestry Building",
+        "label": "Forestry Building",
+        "category": "Education",
+        "subcategory": "Building",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3058,
+          0.5809
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "admin",
+      "properties": {
+        "id": "admin",
+        "name": "Administration Block",
+        "label": "Administration Block",
+        "category": "Campus",
+        "subcategory": "Admin",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3052,
+          0.5788
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "main-campus",
+      "properties": {
+        "id": "main-campus",
+        "name": "University of Eldoret Main Campus",
+        "label": "University of Eldoret Main Campus",
+        "category": "Campus",
+        "subcategory": "Campus",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3055,
+          0.5785
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "hostel-b",
+      "properties": {
+        "id": "hostel-b",
+        "name": "Hostel B",
+        "label": "Hostel B",
+        "category": "Accommodation",
+        "subcategory": "Hostel",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.306,
+          0.5798
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "hostel-d",
+      "properties": {
+        "id": "hostel-d",
+        "name": "Hostel D",
+        "label": "Hostel D",
+        "category": "Accommodation",
+        "subcategory": "Hostel",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3048,
+          0.5778
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "students-center",
+      "properties": {
+        "id": "students-center",
+        "name": "University of Eldoret Students Center",
+        "label": "University of Eldoret Students Center",
+        "category": "Campus",
+        "subcategory": "Student Centre",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.304,
+          0.5755
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kerio-hall",
+      "properties": {
+        "id": "kerio-hall",
+        "name": "Kerio Hall",
+        "label": "Kerio Hall",
+        "category": "Accommodation",
+        "subcategory": "Hall",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3045,
+          0.5738
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "main-mess",
+      "properties": {
+        "id": "main-mess",
+        "name": "Main Mess / Cafeteria",
+        "label": "Main Mess / Cafeteria",
+        "category": "Food",
+        "subcategory": "Cafeteria",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3045,
+          0.5789
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "clinic",
+      "properties": {
+        "id": "clinic",
+        "name": "UoE Clinic / Dispensary",
+        "label": "UoE Clinic / Dispensary",
+        "category": "Healthcare",
+        "subcategory": "Clinic",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3055,
+          0.5775
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "sports-pavilion",
+      "properties": {
+        "id": "sports-pavilion",
+        "name": "University of Eldoret Sports Pavilion",
+        "label": "University of Eldoret Sports Pavilion",
+        "category": "Attraction",
+        "subcategory": "Sports",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.307,
+          0.576
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "football-field",
+      "properties": {
+        "id": "football-field",
+        "name": "Main Football Field",
+        "label": "Main Football Field",
+        "category": "Attraction",
+        "subcategory": "Sports Field",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.308,
+          0.5785
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "equity-atm",
+      "properties": {
+        "id": "equity-atm",
+        "name": "Equity Bank ATM (University of Eldoret)",
+        "label": "Equity Bank ATM (University of Eldoret)",
+        "category": "Services",
+        "subcategory": "ATM",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3065,
+          0.579
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "fish-farm",
+      "properties": {
+        "id": "fish-farm",
+        "name": "University of Eldoret Fish Farm",
+        "label": "University of Eldoret Fish Farm",
+        "category": "Nature",
+        "subcategory": "Farm",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.31,
+          0.572
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "arboretum",
+      "properties": {
+        "id": "arboretum",
+        "name": "University of Eldoret Arboretum",
+        "label": "University of Eldoret Arboretum",
+        "category": "Nature",
+        "subcategory": "Park",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.312,
+          0.582
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "met-station",
+      "properties": {
+        "id": "met-station",
+        "name": "Chepkoilel Meteorological Station",
+        "label": "Chepkoilel Meteorological Station",
+        "category": "Services",
+        "subcategory": "Station",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3035,
+          0.5745
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "primary-school",
+      "properties": {
+        "id": "primary-school",
+        "name": "University of Eldoret Primary School",
+        "label": "University of Eldoret Primary School",
+        "category": "Education",
+        "subcategory": "School",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.309,
+          0.5815
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "biotech-path",
+      "properties": {
+        "id": "biotech-path",
+        "name": "Biotechnology Path",
+        "label": "Biotechnology Path",
+        "category": "Campus",
+        "subcategory": "Path",
+        "campus": 1,
+        "source": "satellite-curated-2026-12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.3048,
+          0.5765
+        ]
+      }
+    }
+  ]
+}

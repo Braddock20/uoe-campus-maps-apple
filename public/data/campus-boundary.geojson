@@ -1,0 +1,68 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "University of Eldoret Main Campus",
+        "source": "satellite-refined-2026-12",
+        "note": "Tighter boundary around developed campus core (buildings, hostels, sports, library). Excludes distant farmland."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              35.3028,
+              0.5808
+            ],
+            [
+              35.304,
+              0.5815
+            ],
+            [
+              35.3065,
+              0.5818
+            ],
+            [
+              35.3088,
+              0.5805
+            ],
+            [
+              35.3092,
+              0.5775
+            ],
+            [
+              35.3085,
+              0.5745
+            ],
+            [
+              35.3065,
+              0.573
+            ],
+            [
+              35.304,
+              0.5725
+            ],
+            [
+              35.302,
+              0.5735
+            ],
+            [
+              35.3015,
+              0.576
+            ],
+            [
+              35.3018,
+              0.5785
+            ],
+            [
+              35.3028,
+              0.5808
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

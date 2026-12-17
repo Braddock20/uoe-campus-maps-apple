@@ -1,0 +1,466 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import maplibregl from "maplibre-gl";
+import MapView from "./components/MapView";
+import TopBar from "./components/TopBar";
+import CategoryBar from "./components/CategoryBar";
+import PlaceCard from "./components/PlaceCard";
+import RoutePanel from "./components/RoutePanel";
+import AddPlaceDialog from "./components/AddPlaceDialog";
+import type { Area, Costing, GpsState, Poi, Route, SearchHit, Unit } from "./types";
+import { apiHealth, loadPois, loadStaticAreas, loadUnits, submitPlace } from "./data";
+import { searchEverything } from "./search";
+import { fetchRoute, COSTING_LABEL, buildCampusGraph } from "./routing";
+import { GpsController } from "./gps";
+import { formatDistance, formatDuration, haversine, COVERAGE_BOUNDS, COVERAGE_CENTER, CAMERA, ANCHOR_BUILDING } from "./geo";
+import { BASEMAPS } from "./mapStyle";
+import { categoryMeta } from "./categories";
+
+const EMPTY_GEO = { type: "FeatureCollection", features: [] };
+
+export default function App() {
+  const [pois, setPois] = useState<Poi[]>([]);
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [buildings, setBuildings] = useState<any>(EMPTY_GEO);
+  const [paths, setPaths] = useState<any>(EMPTY_GEO);
+  const [roads, setRoads] = useState<any>(EMPTY_GEO);
+  const [boundary, setBoundary] = useState<any>(EMPTY_GEO);
+  const [sports, setSports] = useState<any>(EMPTY_GEO);
+  const [vegetation, setVegetation] = useState<any>(EMPTY_GEO);
+
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchHit[]>([]);
+  const [selectedPoi, setSelectedPoi] = useState<Poi | null>(null);
+  const [selectedHit, setSelectedHit] = useState<SearchHit | null>(null);
+  const [route, setRoute] = useState<Route | null>(null);
+  const [destination, setDestination] = useState<string>("");
+  const [gps, setGps] = useState<GpsState>({ status: "idle", position: null, message: "", method: null });
+  const [categories, setCategories] = useState<string[]>([]);
+  const [basemapId, setBasemapId] = useState("uoe-apple");
+  const [showRoads, setShowRoads] = useState(true);
+  const [showCampus, setShowCampus] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("Loading map data…");
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [addPlace, setAddPlace] = useState<{ lat: number; lon: number; name: string } | null>(null);
+  const [apiOnline, setApiOnline] = useState<boolean | null>(null);
+  const [costing, setCosting] = useState<Costing>("pedestrian");
+  const [manualStart, setManualStart] = useState<[number, number] | null>(null);
+  const [pickMode, setPickMode] = useState(false);
+
+  const mapRef = useRef<any>(null);
+  const gpsCtl = useRef<GpsController | null>(null);
+  const viewCenter = useRef<[number, number]>(COVERAGE_CENTER);
+  const readyRef = useRef(false);
+
+  // ---------------------------------------------------------------- bootstrap
+  useEffect(() => {
+    const ctl = new GpsController(s => setGps(s));
+    gpsCtl.current = ctl;
+    return () => ctl.stop();
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const [p, u, a] = await Promise.all([loadPois(), loadUnits(), loadStaticAreas()]);
+      if (!alive) return;
+      setPois(p.pois);
+      setUnits(u);
+      setAreas(a);
+      const [b, pa, r, bd, sp, vg] = await Promise.all([
+        fetch("/data/campus-buildings.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
+        fetch("/data/campus-paths.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
+        fetch("/data/roads.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
+        fetch("/data/campus-boundary.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
+        fetch("/data/campus-sports.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
+        fetch("/data/campus-vegetation.geojson").then(x => x.json()).catch(() => EMPTY_GEO)
+      ]);
+      if (!alive) return;
+      setBuildings(b); setPaths(pa); setRoads(r); setBoundary(bd); setSports(sp); setVegetation(vg);
+      try { buildCampusGraph(pa); } catch { /* graph optional */ }
+      const health = await apiHealth();
+      if (!alive) return;
+      setApiOnline(health?.ok === true);
+      setStatus(
+        p.source === "api"
+          ? "Live location database"
+          : "Campus map ready"
+      );
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  // ---------------------------------------------------------------- search
+  const runSearch = useCallback(async () => {
+    const q = query.trim();
+    if (!q) return;
+    setBusy(true);
+    setStatus("Searching…");
+    try {
+      const hits = await searchEverything(q, pois, units, {
+        center: viewCenter.current,
+        near: gps.position ? [gps.position.lon, gps.position.lat] : null
+      });
+      setResults(hits);
+      setSheetOpen(true);
+      setStatus(hits.length ? hits.length + " result(s)" : "No results. Try a different spelling.");
+    } catch {
+      setStatus("Search is unavailable right now.");
+    } finally {
+      setBusy(false);
+    }
+  }, [query, pois, units, gps.position]);
+
+  const selectHit = useCallback((h: SearchHit) => {
+    setSelectedHit(h);
+    setRoute(null);
+    if (h.pending || h.lat === null || h.lon === null) {
+      setSelectedPoi(null);
+      setStatus(h.name + " has no surveyed position yet - it is listed for the field survey.");
+      setSheetOpen(true);
+      return;
+    }
+    const found = pois.find(x => x.id === h.id);
+    setSelectedPoi(found ?? ({
+      id: h.id, name: h.name, display_name: h.name, category: h.category,
+      subcategory: h.subcategory ?? "", label: h.label ?? "", lat: h.lat, lon: h.lon,
+      address: h.address ?? "", city: "Eldoret", phone: "", website: "",
+      opening_hours: "", source: h.source, verified: false, osm_type: "", osm_id: "",
+      campus: false
+    } as Poi));
+    setDestination(h.name);
+    mapRef.current?.flyTo({ center: [h.lon!, h.lat!], zoom: Math.max(mapRef.current.getZoom(), 17), essential: true });
+    setSheetOpen(true);
+  }, [pois]);
+
+  // ---------------------------------------------------------------- routing
+  const origin = (): [number, number] | null => {
+    if (gps.position) return [gps.position.lon, gps.position.lat];
+    if (manualStart) return manualStart;
+    return null;
+  };
+
+  const goDirections = useCallback(async () => {
+    const dest = selectedPoi ?? (selectedHit && selectedHit.lat !== null ? {
+      id: selectedHit.id, name: selectedHit.name, display_name: selectedHit.name,
+      category: selectedHit.category, subcategory: selectedHit.subcategory ?? "",
+      label: selectedHit.label ?? "", lat: selectedHit.lat!, lon: selectedHit.lon!,
+      address: selectedHit.address ?? "", city: "Eldoret", phone: "", website: "",
+      opening_hours: "", source: selectedHit.source, verified: false, osm_type: "",
+      osm_id: "", campus: false
+    } as Poi : null);
+    if (!dest) { setStatus("Choose a destination first."); return; }
+    const from = origin();
+    if (!from) {
+      setPickMode(true);
+      setStatus("Tap the map to set your starting point, then press Directions again.");
+      return;
+    }
+    setBusy(true);
+    setStatus("Calculating a route…");
+    try {
+      const r = await fetchRoute(from, [dest.lon, dest.lat], costing);
+      setRoute(r);
+      const b = r.geometry.reduce((acc: any, c: any) => acc.extend(c), new maplibregl.LngLatBounds(r.geometry[0] as [number, number], r.geometry[0] as [number, number]));
+      mapRef.current?.fitBounds(b, { padding: { top: 90, bottom: 120, left: 60, right: 60 } });
+      setStatus("Route ready: " + formatDistance(r.distance_m) + ", about " + formatDuration(r.duration_s));
+    } catch (e: any) {
+      setStatus("Could not calculate a route: " + (e?.message ?? "routing service unavailable"));
+    } finally {
+      setBusy(false);
+    }
+  }, [selectedPoi, selectedHit, gps.position, manualStart, costing]);
+
+  // ---------------------------------------------------------------- GPS
+  const locateMe = useCallback(() => {
+    if (gps.status === "active" && gps.position) {
+      mapRef.current?.flyTo({ center: [gps.position.lon, gps.position.lat], zoom: 17, essential: true });
+      return;
+    }
+    void gpsCtl.current?.start();
+  }, [gps.status, gps.position]);
+
+  const resetToAnchor = useCallback(() => {
+    const map = mapRef.current || (window as any).__uoeMap;
+    map?.flyTo({
+      center: CAMERA.center,
+      zoom: CAMERA.initialZoom,
+      bearing: 0,
+      pitch: 0,
+      essential: true,
+    });
+  }, []);
+
+  const onMapClick = useCallback((lon: number, lat: number) => {
+
+    if (pickMode) {
+      setManualStart([lon, lat]);
+      gpsCtl.current?.setManual(lon, lat, "Start point picked on the map");
+      setPickMode(false);
+      setStatus("Start point set. Press Directions to route from here.");
+      return;
+    }
+    const near = pois
+      .map(p => ({ p, d: haversine(lat, lon, p.lat, p.lon) }))
+      .sort((a, b) => a.d - b.d)[0];
+    if (near && near.d < 60) selectHit({
+      id: near.p.id, name: near.p.name || near.p.label, category: near.p.category,
+      subcategory: near.p.subcategory, label: near.p.label, lat: near.p.lat, lon: near.p.lon,
+      address: near.p.address, source: near.p.source, verified: near.p.verified,
+      kind: "poi", distance_m: Math.round(near.d)
+    });
+  }, [pois, pickMode, selectHit]);
+
+  const onViewportChange = useCallback((bbox: number[]) => {
+    const map = mapRef.current;
+    if (map) viewCenter.current = [map.getCenter().lng, map.getCenter().lat];
+  }, []);
+
+  // ---------------------------------------------------------------- categories
+  const toggleCategory = useCallback((id: string) => {
+    setCategories(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+    setSheetOpen(true);
+  }, []);
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const p of pois) c[p.category] = (c[p.category] ?? 0) + 1;
+    return c;
+  }, [pois]);
+
+  const categoryPois = useMemo(() => {
+    if (!categories.length) return [];
+    const anchor = gps.position ? [gps.position.lon, gps.position.lat] : COVERAGE_CENTER;
+    return pois
+      .filter(p => categories.includes(p.category))
+      .map(p => ({ p, d: haversine(anchor[1], anchor[0], p.lat, p.lon) }))
+      .sort((a, b) => a.d - b.d)
+      .map(x => x.p);
+  }, [pois, categories, gps.position]);
+
+  const distanceToSelected = useMemo(() => {
+    if (!selectedPoi) return null;
+    const anchor = gps.position ? [gps.position.lon, gps.position.lat] : viewCenter.current;
+    return Math.round(haversine(anchor[1], anchor[0], selectedPoi.lat, selectedPoi.lon));
+  }, [selectedPoi, gps.position]);
+
+  const schools = units.filter(u => u.level === "school");
+  const deptsBySchool: Record<string, Unit[]> = {};
+  for (const u of units) {
+    if (u.level !== "department" || !u.parent) continue;
+    (deptsBySchool[u.parent] ||= []).push(u);
+  }
+
+  const reportPlace = useCallback(async (payload: { name: string; category: string; lat: number; lon: number; note: string }) => {
+    const res = await submitPlace(payload);
+    if (res.ok) {
+      setStatus("Location report sent for verification.");
+      setAddPlace(null);
+    }
+    return res;
+  }, []);
+
+  return (
+    <main className="app-shell">
+      <TopBar
+        query={query}
+        onQuery={setQuery}
+        onSearch={runSearch}
+        busy={busy}
+        basemapId={basemapId}
+        basemaps={BASEMAPS.map(b => ({ id: b.id, label: b.label, note: b.note }))}
+        onBasemap={setBasemapId}
+        onLocate={locateMe}
+        gpsActive={gps.status === "active"}
+        apiOnline={apiOnline}
+      />
+
+      <CategoryBar active={categories} onToggle={toggleCategory} counts={counts} />
+
+      <section className="workspace">
+        <aside className={"sidebar" + (sheetOpen ? " open" : "")}>
+          <button className="sheet-handle" onClick={() => setSheetOpen(o => !o)} aria-label="Toggle panel" />
+
+          {results.length > 0 && (
+            <div className="results" data-testid="results">
+              <div className="section-label">RESULTS</div>
+              {results.map((r, i) => (
+                <button className="result" key={i} onClick={() => selectHit(r)} data-testid="result-item">
+                  <span className="pin-dot" style={{ background: categoryMeta(r.category).color }} />
+                  <span className="result-text">
+                    <b>{r.name}</b>
+                    <small>{r.detail || r.category}</small>
+                  </span>
+                  {r.distance_m !== null && r.distance_m !== undefined && (
+                    <span className="result-dist">{formatDistance(r.distance_m)}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {(selectedPoi || selectedHit) && (
+            <PlaceCard
+              poi={selectedPoi}
+              hit={selectedHit}
+              distanceM={distanceToSelected}
+              onDirections={goDirections}
+              onClose={() => { setSelectedPoi(null); setSelectedHit(null); setRoute(null); }}
+              onReport={(lat, lon, name) => setAddPlace({ lat, lon, name })}
+            />
+          )}
+
+          <RoutePanel
+            route={route}
+            destination={destination}
+            onClose={() => setRoute(null)}
+            onStepClick={(lon, lat) => mapRef.current?.flyTo({ center: [lon, lat], zoom: 18, essential: true })}
+          />
+
+          {categories.length > 0 && (
+            <div className="cat-results" data-testid="category-results">
+              <div className="section-label">{categories.join(", ").toUpperCase()} NEARBY</div>
+              {categoryPois.length === 0 && <div className="empty">Nothing of that type is mapped yet in this area.</div>}
+              {categoryPois.slice(0, 40).map(p => (
+                <button className="result" key={p.id} onClick={() => selectHit({
+                  id: p.id, name: p.name || p.label, category: p.category, subcategory: p.subcategory,
+                  label: p.label, lat: p.lat, lon: p.lon, address: p.address, source: p.source,
+                  verified: p.verified, kind: "poi",
+                  distance_m: Math.round(haversine(
+                    gps.position ? gps.position.lat : COVERAGE_CENTER[1],
+                    gps.position ? gps.position.lon : COVERAGE_CENTER[0],
+                    p.lat, p.lon))
+                })}>
+                  <span className="pin-dot" style={{ background: categoryMeta(p.category).color }} />
+                  <span className="result-text"><b>{p.name || p.label}</b><small>{p.label}</small></span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="tools">
+            <div className="section-label">NAVIGATION</div>
+            <div className="costing">
+              {(["pedestrian", "bicycle", "auto"] as Costing[]).map(c => (
+                <button key={c} className={costing === c ? "on" : ""} onClick={() => setCosting(c)}>
+                  {COSTING_LABEL[c]}
+                </button>
+              ))}
+            </div>
+            <button className="tool" onClick={locateMe} data-testid="tool-locate">
+              <span className="target-icon" /> <span>{gps.status === "active" ? "Centre on my location" : "Find my location"}</span>
+            </button>
+            {gps.status === "active" && (
+              <button className="tool" onClick={() => gpsCtl.current?.stop()}>⊘ <span>Stop GPS</span></button>
+            )}
+            <button className="tool" onClick={() => { setPickMode(true); setStatus("Tap the map to set your starting point."); }}>
+              ⌖ <span>Set start point on the map</span>
+            </button>
+            <button className="tool" onClick={() => {
+              const c = mapRef.current?.getCenter();
+              setAddPlace({ lat: c?.lat ?? 0.574191, lon: c?.lng ?? 35.306707, name: "" });
+            }}>
+              + <span>Add a missing place</span>
+            </button>
+            <button className="tool" onClick={() => { setSelectedPoi(null); setSelectedHit(null); setRoute(null); setResults([]); setCategories([]); setQuery(""); }}>
+              × <span>Clear selection</span>
+            </button>
+          </div>
+
+          <div className="layers">
+            <div className="section-label">MAP LAYERS</div>
+            <label><input type="checkbox" checked={showCampus} onChange={e => setShowCampus(e.target.checked)} /> <span>Campus detail</span></label>
+            <button type="button" className="ghost" style={{marginTop: 8}} onClick={resetToAnchor}
+              title={"Centre on " + ANCHOR_BUILDING.name}>
+              Reset to campus centre
+            </button>
+            <label><input type="checkbox" checked={showRoads} onChange={e => setShowRoads(e.target.checked)} /> <span>Road network (OSM vector)</span></label>
+          </div>
+
+          <div className="units">
+            <div className="section-label">OFFICIAL CAMPUS UNITS</div>
+            <p className="units-note">
+              {units.length} official Schools and Departments published by the University of Eldoret.
+              Positions are still being surveyed, so they are listed without a map marker.
+            </p>
+            <div className="units-scroll">
+              {schools.map(s => (
+                <div key={s.id} className="unit-school">
+                  <b>{s.name.replace(/^School of /, "")}</b>
+                  {deptsBySchool[s.id]?.length > 0 && (
+                    <div className="unit-depts">
+                      {deptsBySchool[s.id].map(d => (
+                        <button key={d.id} onClick={() => { setQuery(d.name); void runSearch(); }}>
+                          {d.name.replace(/^Department of /, "")}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="status" data-testid="status">{status}</div>
+          {gps.status !== "idle" && (
+            <div className={"gps-note " + gps.status} data-testid="gps-note">{gps.message}</div>
+          )}
+          <div className="notice">
+            <b>Data status</b><br />
+            Roads, buildings, footpaths, boundaries and points of interest are real OpenStreetMap
+            geometry and tags (ODbL) covering 8 km x 8 km around the main campus. Campus buildings
+            are not named in OpenStreetMap yet, so labels such as "Hostel" carry the OSM id.
+            Missing locations are collected through the "Add a missing place" workflow and published
+            after verification.
+          </div>
+          <footer>
+            Map data © OpenStreetMap contributors · Tiles: OpenStreetMap / CyclOSM / OpenTopoMap ·
+            Routing: campus paths + Valhalla
+          </footer>
+        </aside>
+
+        <div className="map-wrap">
+          <MapView
+            pois={categories.length ? categoryPois : pois}
+            areas={areas}
+            buildings={buildings}
+            paths={paths}
+            roads={roads}
+            boundary={boundary}
+            sports={sports}
+            vegetation={vegetation}
+            pathsData={paths}
+            route={route}
+            selected={selectedPoi}
+            gps={gps}
+            basemapId={basemapId}
+            showRoads={showRoads}
+            showCampus={showCampus}
+            selectedCategories={categories}
+            onSelectPoi={p => selectHit({
+              id: p.id, name: p.name || p.label, category: p.category, subcategory: p.subcategory,
+              label: p.label, lat: p.lat, lon: p.lon, address: p.address, source: p.source,
+              verified: p.verified, kind: "poi", distance_m: null
+            })}
+            onMapClick={onMapClick}
+            onViewportChange={onViewportChange}
+            onBasemapChange={setBasemapId}
+          />
+          <div className="map-hint">University of Eldoret main campus · Chepkoilel</div>
+          {pickMode && <div className="pick-banner">Tap the map to set your starting point</div>}
+        </div>
+      </section>
+
+      {addPlace && (
+        <AddPlaceDialog
+          lat={addPlace.lat}
+          lon={addPlace.lon}
+          name={addPlace.name}
+          onClose={() => setAddPlace(null)}
+          onSubmit={reportPlace}
+        />
+      )}
+    </main>
+  );
+}

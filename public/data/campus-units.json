@@ -1,0 +1,397 @@
+{
+  "source": "https://www.uoeld.ac.ke/schools",
+  "retrieved": "2026-12-14",
+  "notice": "Official School and Department names published by the University of Eldoret. No coordinates are attached because the university does not publish surveyed positions for these units and none were invented. Fill in the survey worksheet and add the units to campus-places.json once their real position has been recorded on the ground.",
+  "units": [
+    {
+      "id": "school-of-agriculture-and-biotechnology",
+      "name": "School of Agriculture and Biotechnology",
+      "level": "school",
+      "parent": null,
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-agriculture-and-biotechnology",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "school-of-arts-and-social-sciences",
+      "name": "School of Arts and Social Sciences",
+      "level": "school",
+      "parent": null,
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-arts-and-social-sciences",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "school-of-business-economics-and-management-sciences",
+      "name": "School of Business Economics and Management Sciences",
+      "level": "school",
+      "parent": null,
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-business-economics-and-management-sciences",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "school-of-education",
+      "name": "School of Education",
+      "level": "school",
+      "parent": null,
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-education",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "school-of-engineering",
+      "name": "School of Engineering",
+      "level": "school",
+      "parent": null,
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-engineering",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "school-of-environmental-sciences-and-natural-resource-management",
+      "name": "School of Environmental Sciences and Natural Resource Management",
+      "level": "school",
+      "parent": null,
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-environmental-sciences-and-natural-resource-management",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "school-of-health-sciences-and-wellness",
+      "name": "School of Health Sciences and Wellness",
+      "level": "school",
+      "parent": null,
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-health-sciences-and-wellness",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "school-of-science",
+      "name": "School of Science",
+      "level": "school",
+      "parent": null,
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-science",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-agriculture-economics-and-rural-development",
+      "name": "Department of Agriculture Economics and Rural Development",
+      "level": "department",
+      "parent": "school-of-agriculture-and-biotechnology",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-agriculture-and-biotechnology/department-of-agriculture-economics-and-rural-development",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-animal-science",
+      "name": "Department of Animal Science",
+      "level": "department",
+      "parent": "school-of-agriculture-and-biotechnology",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-agriculture-and-biotechnology/department-of-animal-science",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-biotechnology",
+      "name": "Department of Biotechnology",
+      "level": "department",
+      "parent": "school-of-agriculture-and-biotechnology",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-agriculture-and-biotechnology/department-of-biotechnology",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-family-and-consumer-sciences",
+      "name": "Department of Family and Consumer Sciences",
+      "level": "department",
+      "parent": "school-of-agriculture-and-biotechnology",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-agriculture-and-biotechnology/department-of-family-and-consumer-sciences",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-seed-crop-and-horticultural-sciences",
+      "name": "Department of Seed Crop and Horticultural Sciences",
+      "level": "department",
+      "parent": "school-of-agriculture-and-biotechnology",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-agriculture-and-biotechnology/department-of-seed-crop-and-horticultural-sciences",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-soil-science",
+      "name": "Department of Soil Science",
+      "level": "department",
+      "parent": "school-of-agriculture-and-biotechnology",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-agriculture-and-biotechnology/department-of-soil-science",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-communication-languages-and-literature",
+      "name": "Department of Communication, Languages and Literature",
+      "level": "department",
+      "parent": "school-of-arts-and-social-sciences",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-arts-and-social-sciences/department-of-communication-languages-and-literature",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-development-studies-and-quantitative-skills",
+      "name": "Department of Development Studies and Quantitative Skills",
+      "level": "department",
+      "parent": "school-of-arts-and-social-sciences",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-arts-and-social-sciences/department-of-development-studies-and-quantitative-skills",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-applied-economics",
+      "name": "Department of Applied Economics",
+      "level": "department",
+      "parent": "school-of-business-economics-and-management-sciences",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-business-economics-and-management-sciences/department-of-applied-economics",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-business-management",
+      "name": "Department of Business Management",
+      "level": "department",
+      "parent": "school-of-business-economics-and-management-sciences",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-business-economics-and-management-sciences/department-of-business-management",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-hotel-hospitality-management",
+      "name": "Department of Hotel & Hospitality Management",
+      "level": "department",
+      "parent": "school-of-business-economics-and-management-sciences",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-business-economics-and-management-sciences/department-of-hotel-&amp;-hospitality-management",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-tourism-tours-and-travel-management",
+      "name": "Department of Tourism Tours and Travel Management",
+      "level": "department",
+      "parent": "school-of-business-economics-and-management-sciences",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-business-economics-and-management-sciences/department-of-tourism-tours-and-travel-management",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-centre-for-teacher-education",
+      "name": "Department of Centre for Teacher Education",
+      "level": "department",
+      "parent": "school-of-education",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-education/department-of-centre-for-teacher-education",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-curriculum-instruction-and-educational-media",
+      "name": "Department of Curriculum Instruction and Educational Media",
+      "level": "department",
+      "parent": "school-of-education",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-education/department-of-curriculum-instruction-and-educational-media",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-educational-foundations",
+      "name": "Department of Educational Foundations",
+      "level": "department",
+      "parent": "school-of-education",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-education/department-of-educational-foundations",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-educational-management",
+      "name": "Department of Educational Management",
+      "level": "department",
+      "parent": "school-of-education",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-education/department-of-educational-management",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-educational-psychology-and-special-needs-education",
+      "name": "Department of Educational Psychology and Special Needs Education",
+      "level": "department",
+      "parent": "school-of-education",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-education/department-of-educational-psychology-and-special-needs-education",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-social-sciences",
+      "name": "Department of Social Sciences",
+      "level": "department",
+      "parent": "school-of-education",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-education/department-of-social-sciences",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-technology-education",
+      "name": "Department of Technology Education",
+      "level": "department",
+      "parent": "school-of-education",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-education/department-of-technology-education",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-agricultural-and-bio-systems-engineering",
+      "name": "Department of Agricultural and Bio-systems Engineering",
+      "level": "department",
+      "parent": "school-of-engineering",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-engineering/department-of-agricultural-and-bio-systems-engineering",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-civil-and-structural-engineering",
+      "name": "Department of Civil and Structural Engineering",
+      "level": "department",
+      "parent": "school-of-engineering",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-engineering/department-of-civil-and-structural-engineering",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-mechanical-and-production-engineering",
+      "name": "Department of Mechanical and Production Engineering",
+      "level": "department",
+      "parent": "school-of-engineering",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-engineering/department-of-mechanical-and-production-engineering",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-environmental-planning-sustainability-and-geo-informatics",
+      "name": "Department of Environmental Planning Sustainability and Geo-informatics",
+      "level": "department",
+      "parent": "school-of-environmental-sciences-and-natural-resource-management",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-environmental-sciences-and-natural-resource-management/department-of-environmental-planning-sustainability-and-geo-informatics",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-environmental-science",
+      "name": "Department of Environmental Science",
+      "level": "department",
+      "parent": "school-of-environmental-sciences-and-natural-resource-management",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-environmental-sciences-and-natural-resource-management/department-of-environmental-science",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-fisheries-and-aquatic-science",
+      "name": "Department of Fisheries and Aquatic Science",
+      "level": "department",
+      "parent": "school-of-environmental-sciences-and-natural-resource-management",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-environmental-sciences-and-natural-resource-management/department-of-fisheries-and-aquatic-science",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-forestry-and-wood-science",
+      "name": "Department of Forestry and Wood Science",
+      "level": "department",
+      "parent": "school-of-environmental-sciences-and-natural-resource-management",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-environmental-sciences-and-natural-resource-management/department-of-forestry-and-wood-science",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-wildlife-management",
+      "name": "Department of Wildlife Management",
+      "level": "department",
+      "parent": "school-of-environmental-sciences-and-natural-resource-management",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-environmental-sciences-and-natural-resource-management/department-of-wildlife-management",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-biological-sciences",
+      "name": "Department of Biological Sciences",
+      "level": "department",
+      "parent": "school-of-science",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-science/department-of-biological-sciences",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-chemistry-and-biochemistry",
+      "name": "Department of Chemistry and Biochemistry",
+      "level": "department",
+      "parent": "school-of-science",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-science/department-of-chemistry-and-biochemistry",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-mathematics-and-computer-science",
+      "name": "Department of Mathematics and Computer Science",
+      "level": "department",
+      "parent": "school-of-science",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-science/department-of-mathematics-and-computer-science",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    },
+    {
+      "id": "department-of-physics",
+      "name": "Department of Physics",
+      "level": "department",
+      "parent": "school-of-science",
+      "source_url": "https://www.uoeld.ac.ke/school/school-of-science/department-of-physics",
+      "osm_way": "",
+      "location": null,
+      "verified": false
+    }
+  ]
+}

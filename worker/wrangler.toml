@@ -1,0 +1,14 @@
+# UoE Campus Maps — backend API (Cloudflare Worker + D1)
+name = "uoe-campus-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+# Bulk-load endpoint guard. Public API, low-value secret; see worker/README.md.
+SEED_KEY = "uoe-seed-2026"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "uoe-campus-db"
+database_id = "370354ef-598a-4225-a365-a2c870452caf"
