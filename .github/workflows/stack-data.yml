@@ -1,0 +1,22 @@
+name: Stack open data
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install overturemaps shapely requests
+      - run: python scripts/stack_open_data.py
+      - name: Commit data
+        run: |
+          git config user.name "stack-bot"
+          git config user.email "stack-bot@users.noreply.github.com"
+          git add public/data/stack
+          git commit -m "Stack open data: Overture + OSM layers" || echo "no changes"
+          git pull --rebase origin main
+          git push origin main
