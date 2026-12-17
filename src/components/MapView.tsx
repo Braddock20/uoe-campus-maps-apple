@@ -109,7 +109,9 @@ export default function MapView(props: MapViewProps) {
 
     const RAW_HIDE = ["road-case","road-network","road-labels","campus-boundary-fill","campus-boundary-line","other-buildings-fill","other-buildings-line","campus-buildings-fill","campus-buildings-line","campus-building-labels","campus-buildings-3d","campus-vegetation-fill","campus-path-lines","campus-sports-fill","campus-sports-line","verified-fill","verified-line","verified-labels"];
     const STACK_IDS = ["stack-landcover-fill","stack-landuse-fill","stack-osm-areas-fill","stack-transport-case","stack-transport-fill","stack-transport-walk","stack-canopy-fill","stack-contours-line","stack-contours-label","stack-places-dot","stack-places-label"];
+    const STACK_FILL_IDS = ["stack-landcover-fill","stack-landuse-fill","stack-osm-areas-fill","stack-canopy-fill"];
     const OLD_ROADS = ["road-case","road-network"];
+    const TRACED_IDS = ["traced-vegetation-fill","traced-bare-fill","traced-water-fill","traced-road-fill","traced-road-case","traced-road-line","traced-footpath-fill","traced-footpath-line","traced-building-fill","traced-building-line"];
     const applyRaw = () => {
       const m = mapRef.current; if (!m) return;
       const id = propsRef.current.basemapId;
@@ -117,7 +119,15 @@ export default function MapView(props: MapViewProps) {
       const stackOn = id === "uoe-apple" || id === "hybrid";
       for (const l of RAW_HIDE) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", raw ? "none" : "visible");
       for (const l of STACK_IDS) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", stackOn ? "visible" : "none");
+      // in Hybrid the satellite raster must stay readable: no area washes over it
+      for (const l of STACK_FILL_IDS) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", stackOn && id !== "hybrid" ? "visible" : "none");
+      if (m.getLayer("campus-boundary-fill")) {
+        const camp = propsRef.current.showCampus;
+        m.setLayoutProperty("campus-boundary-fill", "visibility", id === "hybrid" ? "none" : (camp ? "visible" : "none"));
+      }
       for (const l of OLD_ROADS) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", raw || stackOn ? "none" : "visible");
+      const tracedOn = id === "hybrid";
+      for (const l of TRACED_IDS) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", tracedOn ? "visible" : "none");
     };
     (window as any).__uoeApplyRaw = applyRaw;
     const overlay = () => {
@@ -283,6 +293,54 @@ export default function MapView(props: MapViewProps) {
           paint: { "text-color": "#5b6577", "text-halo-color": "#f9f4e8", "text-halo-width": 1.4 } });
       }
 
+      // ---- traced satellite layers (vectorised from the Esri imagery itself)
+      if (!m.getSource("traced-buildings")) {
+        const before = "road-labels";
+        const vis = p.basemapId === "hybrid" ? "visible" : "none";
+        const TR = (id: string, f: string) => m.addSource(id, { type: "geojson", data: "/data/traced/" + f + ".geojson" });
+        TR("traced-buildings", "buildings");
+        TR("traced-roads", "roads");
+        TR("traced-road-lines", "roads-lines");
+        TR("traced-footpaths", "footpaths");
+        TR("traced-footpath-lines", "footpaths-lines");
+        TR("traced-vegetation", "vegetation");
+        TR("traced-bare", "bare");
+        TR("traced-water", "water");
+        m.addLayer({ id: "traced-vegetation-fill", type: "fill", source: "traced-vegetation",
+          layout: { visibility: vis },
+          paint: { "fill-color": "#3ddc84", "fill-opacity": 0.12 } }, before);
+        m.addLayer({ id: "traced-bare-fill", type: "fill", source: "traced-bare",
+          layout: { visibility: vis },
+          paint: { "fill-color": "#a07b4f", "fill-opacity": 0.08 } }, before);
+        m.addLayer({ id: "traced-water-fill", type: "fill", source: "traced-water",
+          layout: { visibility: vis },
+          paint: { "fill-color": "#3aa0e0", "fill-opacity": 0.45 } }, before);
+        m.addLayer({ id: "traced-road-fill", type: "fill", source: "traced-roads", minzoom: 12,
+          layout: { visibility: vis },
+          paint: { "fill-color": "#ffffff", "fill-opacity": 0.14 } }, before);
+        m.addLayer({ id: "traced-road-case", type: "line", source: "traced-road-lines", minzoom: 12,
+          layout: { visibility: vis, "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": "#0e0e0e", "line-opacity": 0.4,
+            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1.6, 15, 3.4, 18, 9] } }, before);
+        m.addLayer({ id: "traced-road-line", type: "line", source: "traced-road-lines", minzoom: 12,
+          layout: { visibility: vis, "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": "#ffffff", "line-opacity": 0.8,
+            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.7, 15, 1.7, 18, 5] } }, before);
+        m.addLayer({ id: "traced-footpath-fill", type: "fill", source: "traced-footpaths", minzoom: 14,
+          layout: { visibility: vis },
+          paint: { "fill-color": "#00e5ff", "fill-opacity": 0.18 } }, before);
+        m.addLayer({ id: "traced-footpath-line", type: "line", source: "traced-footpath-lines", minzoom: 14,
+          layout: { visibility: vis, "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": "#00e5ff", "line-opacity": 0.85, "line-dasharray": [2, 1.6],
+            "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.7, 18, 1.8] } }, before);
+        m.addLayer({ id: "traced-building-fill", type: "fill", source: "traced-buildings", minzoom: 13,
+          layout: { visibility: vis },
+          paint: { "fill-color": "#ff9f1c", "fill-opacity": 0.3 } }, before);
+        m.addLayer({ id: "traced-building-line", type: "line", source: "traced-buildings", minzoom: 13,
+          layout: { visibility: vis, "line-join": "round" },
+          paint: { "line-color": "#ffd166", "line-opacity": 0.9,
+            "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.5, 18, 1.4] } }, before);
+      }
       if (!m.getSource("map-boundaries")) {
         m.addSource("map-boundaries", { type: "geojson", data: "/data/map-boundaries.geojson" });
         m.addLayer({
@@ -527,7 +585,7 @@ export default function MapView(props: MapViewProps) {
     if (m.getLayer("road-network")) m.setLayoutProperty("road-network", "visibility", p.showRoads ? "visible" : "none");
     if (m.getLayer("road-case")) m.setLayoutProperty("road-case", "visibility", p.showRoads ? "visible" : "none");
     if (m.getLayer("road-labels")) m.setLayoutProperty("road-labels", "visibility", p.showRoads ? "visible" : "none");
-    for (const id of ["campus-boundary-fill", "campus-boundary-line", "campus-buildings-fill",
+    for (const id of ["campus-boundary-line", "campus-buildings-fill",
                       "campus-buildings-line", "campus-buildings-3d", "campus-buildings-labels",
                       "other-buildings-fill", "other-buildings-line", "verified-fill", "verified-line", "verified-labels",
                       "campus-path-lines"]) {

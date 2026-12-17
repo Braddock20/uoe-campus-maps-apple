@@ -83,6 +83,40 @@ The highest-leverage fix is upstream: naming buildings and adding entrance
 nodes **in OpenStreetMap** improves this app and every other map. The harvest
 script picks those changes up automatically.
 
+## Traced satellite layers - the Hybrid basemap is now complete
+
+The **Hybrid** basemap is *satellite + vector overlays*, and those overlays used
+to be thin: OSM has almost nothing mapped for Eldoret, so the campus was
+missing its footpaths, the town was missing most of its roads and the building
+outlines were guesses.
+
+The map now **traces the very tiles it already renders**. `scripts/trace_satellite.py`
+downloads the Esri World Imagery tiles, segments them and vectorises the result
+into real geometry:
+
+| Layer | Source of truth | File |
+|---|---|---|
+| Buildings | roof pixels, watershed-refined | `public/data/traced/buildings.geojson` |
+| Roads | laterite/tarmac surfaces, width-classified | `public/data/traced/roads.geojson` + `roads-lines.geojson` |
+| Footpaths | walking-width tracks | `public/data/traced/footpaths.geojson` + `footpaths-lines.geojson` |
+| Vegetation | green cover and tree canopies | `public/data/traced/vegetation.geojson` |
+| Bare earth | ploughed fields, yards, car parks | `public/data/traced/bare.geojson` |
+| Water | water bodies | `public/data/traced/water.geojson` |
+
+The main campus is traced at **z19 (0.30 m/px)** and the whole 8 km square at
+**z18 (0.60 m/px)**; the detailed campus tracing wins where they overlap.
+Only numpy + OpenCV are needed - no GDAL, no scikit-image, no shapely.
+
+```bash
+python3 scripts/trace_satellite.py --scope all   # vectorise the imagery
+python3 scripts/merge_traced.py                  # merge scopes + centreline
+python3 scripts/verify_traced.py                 # headless render check
+```
+
+See `docs/TRACING.md` for how each class is found. The layers are mounted in
+`src/components/MapView.tsx` and are shown on the Hybrid basemap only, so the
+imagery stays readable underneath.
+
 ## Data pipeline
 
 ```bash

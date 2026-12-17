@@ -1,0 +1,31 @@
+name: Trace satellite layers
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/trace_satellite.py
+      - scripts/merge_traced.py
+      - .github/workflows/trace-satellite.yml
+permissions:
+  contents: write
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy opencv-python-headless
+      - name: Trace campus (z19) and town (z18)
+        run: python scripts/trace_satellite.py --scope all --jobs 12
+      - name: Merge scopes and derive centrelines
+        run: python scripts/merge_traced.py
+      - name: Commit data
+        run: |
+          git config user.name "trace-bot"
+          git config user.email "trace-bot@users.noreply.github.com"
+          git add public/data/traced
+          git commit -m "Trace satellite layers from Esri imagery" || echo "no changes"
+          git pull --rebase origin main
+          git push origin main

@@ -413,15 +413,18 @@ export default function App() {
           )}
           <div className="notice">
             <b>Data status</b><br />
-            Roads, buildings, footpaths, boundaries and points of interest are real OpenStreetMap
-            geometry and tags (ODbL) covering 8 km x 8 km around the main campus. Campus buildings
+            The Hybrid basemap is traced straight from the satellite tiles it renders: buildings,
+            roads, footpaths, vegetation and bare earth are vectorised from the Esri World Imagery
+            raster (campus at 0.30 m/px, the whole 8 km x 8 km square at 0.60 m/px). Streets,
+            boundaries and point-of-interest tags come from OpenStreetMap (ODbL). Campus buildings
             are not named in OpenStreetMap yet, so labels such as "Hostel" carry the OSM id.
             Missing locations are collected through the "Add a missing place" workflow and published
             after verification.
           </div>
           <footer>
-            Map data © OpenStreetMap contributors · Tiles: OpenStreetMap / CyclOSM / OpenTopoMap ·
-            Routing: campus paths + Valhalla
+            Map data © OpenStreetMap contributors · Satellite tiles © Esri, Maxar, Earthstar
+            Geographics · Tiles: OpenStreetMap / CyclOSM / OpenTopoMap · Routing: campus paths +
+            Valhalla
           </footer>
         </aside>
 
