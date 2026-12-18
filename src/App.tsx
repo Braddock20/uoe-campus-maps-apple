@@ -7,8 +7,9 @@ import PlaceCard from "./components/PlaceCard";
 import RoutePanel from "./components/RoutePanel";
 import AddPlaceDialog from "./components/AddPlaceDialog";
 import EditToolbar, { type EditMode } from "./components/EditToolbar";
+import MenuDrawer from "./components/MenuDrawer";
 import type { Area, Costing, GpsState, Poi, Route, SearchHit, Unit } from "./types";
-import { apiHealth, loadPois, loadStaticAreas, loadUnits, submitPlace } from "./data";
+import { apiHealth, loadPois, loadStaticAreas, loadUnits, submitPlace, loadRemotePaths, createRemotePath, deleteRemotePath } from "./data";
 import { searchEverything } from "./search";
 import { fetchRoute, COSTING_LABEL, buildCampusGraph } from "./routing";
 import { GpsController } from "./gps";
@@ -33,6 +34,7 @@ export default function App() {
   const [editMode, setEditMode] = useState<EditMode>("navigate");
   const [draftCoords, setDraftCoords] = useState<[number, number][]>([]);
   const [fullscreen, setFullscreen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [editStatus, setEditStatus] = useState("");
   const shellRef = useRef<HTMLElement | null>(null);
   const [roads, setRoads] = useState<any>(EMPTY_GEO);
@@ -90,9 +92,33 @@ export default function App() {
       ]);
       if (!alive) return;
       setBuildings(b); setBasePaths(pa); setRoads(r); setBoundary(bd); setSports(sp); setVegetation(vg);
-      const up = loadUserPaths();
-      setUserPaths(up);
-      setPaths(mergePaths(pa, up));
+      const local = loadUserPaths();
+      let remoteFeats: any[] = [];
+      try {
+        const remote = await loadRemotePaths();
+        remoteFeats = remote.features || [];
+        if (remote.source === "api") setApiOnline(true);
+      } catch { /* ignore */ }
+      const remoteCol: PathCollection = {
+        type: "FeatureCollection",
+        features: remoteFeats.map((f: any) => ({
+          ...f,
+          properties: { ...(f.properties || {}), user: true, source: f.properties?.source || "user-drawn" },
+        })),
+      };
+      // Prefer backend paths; keep local-only drafts not yet synced
+      const remoteIds = new Set(remoteCol.features.map(f => String(f.properties.id)));
+      const localOnly = {
+        type: "FeatureCollection" as const,
+        features: local.features.filter(f => !remoteIds.has(String(f.properties.id))),
+      };
+      const combined: PathCollection = {
+        type: "FeatureCollection",
+        features: [...remoteCol.features, ...localOnly.features],
+      };
+      setUserPaths(combined);
+      saveUserPaths(combined);
+      setPaths(mergePaths(pa, combined));
       try { buildCampusGraph(pa); } catch { /* graph optional */ }
       const health = await apiHealth();
       if (!alive) return;
@@ -244,13 +270,34 @@ export default function App() {
         setEditStatus("Need at least 2 points to save a path.");
         return prev;
       }
-      const feat = createPathFeature(prev);
+      const coords = [...prev];
+      const feat = createPathFeature(coords);
+      // Optimistic local merge
       const next: PathCollection = {
         type: "FeatureCollection",
         features: [...userPaths.features, feat],
       };
       persistUserPaths(next);
-      setEditStatus(`Saved path (${prev.length} points).`);
+      setEditStatus("Saving path to server…");
+      (async () => {
+        const res = await createRemotePath({
+          id: feat.properties.id,
+          name: feat.properties.name,
+          coordinates: coords,
+          highway: "footway",
+          surface: "unpaved",
+        });
+        if (res.ok && res.feature) {
+          const synced = res.feature;
+          const features = next.features.map(f =>
+            f.properties.id === feat.properties.id ? { ...synced, properties: { ...synced.properties, user: true } } : f
+          );
+          persistUserPaths({ type: "FeatureCollection", features });
+          setEditStatus("Path saved to backend.");
+        } else {
+          setEditStatus("Saved on this device only — server: " + (res.error || "unavailable"));
+        }
+      })();
       return [];
     });
   }, [userPaths, persistUserPaths]);
@@ -267,7 +314,11 @@ export default function App() {
         features: userPaths.features.filter(f => f.properties.id !== pathId),
       };
       persistUserPaths(next);
-      setEditStatus("User path deleted.");
+      setEditStatus("Deleting on server…");
+      (async () => {
+        const res = await deleteRemotePath(pathId);
+        setEditStatus(res.ok ? "Path deleted on backend." : ("Deleted locally — server: " + (res.error || "unavailable")));
+      })();
     } else {
       // Hide base path locally by storing a tombstone list
       const hiddenKey = "uoe-apple-hidden-base-paths";
@@ -383,7 +434,44 @@ export default function App() {
   }, []);
 
   return (
-    <main className="app-shell" ref={shellRef as any}>
+    <main className="app-shell minimal" ref={shellRef as any}>
+
+      <button type="button" className="menu-fab" onClick={() => setMenuOpen(true)} aria-label="Open menu" data-testid="menu-button">
+        ☰
+      </button>
+      <MenuDrawer
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        query={query}
+        onQuery={setQuery}
+        onSearch={() => { runSearch(); setMenuOpen(false); }}
+        busy={busy}
+        basemapId={basemapId}
+        onBasemap={(id) => { setBasemapId(id); }}
+        basemaps={BASEMAPS.map(b => ({ id: b.id, label: b.label }))}
+        editMode={editMode}
+        onEditMode={onEditMode}
+        onLocate={() => { locateMe(); setMenuOpen(false); }}
+        onToggleFullscreen={onToggleFullscreen}
+        fullscreen={fullscreen}
+        onExport={onExportPaths}
+        status={status}
+        editStatus={editStatus}
+        gpsActive={gps.status === "active"}
+        apiOnline={apiOnline}
+      />
+      {editMode === "draw-path" && (
+        <div className="draw-strip">
+          <span>{draftCoords.length < 2 ? "Tap map to draw" : `${draftCoords.length} points`}</span>
+          <button type="button" onClick={onUndoVertex} disabled={draftCoords.length < 1}>Undo</button>
+          <button type="button" onClick={onCancelDraw}>Cancel</button>
+          <button type="button" className="primary" onClick={onFinishPath} disabled={draftCoords.length < 2}>Save</button>
+        </div>
+      )}
+      {editMode === "delete-path" && (
+        <div className="draw-strip"><span>Tap a path to delete</span><button type="button" onClick={() => onEditMode("navigate")}>Done</button></div>
+      )}
+
       <TopBar
         query={query}
         onQuery={setQuery}

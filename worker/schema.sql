@@ -41,3 +41,16 @@ CREATE TABLE IF NOT EXISTS submission (
   status TEXT NOT NULL DEFAULT 'pending',
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS footpath (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL DEFAULT 'Footpath',
+  highway TEXT NOT NULL DEFAULT 'footway',
+  surface TEXT NOT NULL DEFAULT 'unpaved',
+  source TEXT NOT NULL DEFAULT 'user-drawn',
+  coordinates TEXT NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS footpath_deleted ON footpath(deleted);

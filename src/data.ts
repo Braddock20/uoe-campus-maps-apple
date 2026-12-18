@@ -132,3 +132,60 @@ export async function apiHealth(): Promise<any | null> {
     return res.ok ? await res.json() : null;
   } catch { return null; }
 }
+
+/* ---------- Footpaths (D1-backed) ---------- */
+
+export async function loadRemotePaths(): Promise<{
+  features: any[];
+  source: "api" | "none";
+}> {
+  if (!API_BASE) return { features: [], source: "none" };
+  try {
+    const res = await fetch(API_BASE + "/api/paths", {
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) return { features: [], source: "none" };
+    const data = await res.json();
+    const features = Array.isArray(data?.features) ? data.features : [];
+    return { features, source: "api" };
+  } catch {
+    return { features: [], source: "none" };
+  }
+}
+
+export async function createRemotePath(input: {
+  id?: string;
+  name?: string;
+  coordinates: [number, number][];
+  highway?: string;
+  surface?: string;
+}): Promise<{ ok: boolean; feature?: any; error?: string }> {
+  if (!API_BASE) return { ok: false, error: "API not configured" };
+  try {
+    const res = await fetch(API_BASE + "/api/paths", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(input),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: data?.error || res.statusText };
+    return { ok: true, feature: data.feature };
+  } catch (e: any) {
+    return { ok: false, error: e?.message || "network error" };
+  }
+}
+
+export async function deleteRemotePath(id: string): Promise<{ ok: boolean; error?: string }> {
+  if (!API_BASE) return { ok: false, error: "API not configured" };
+  try {
+    const res = await fetch(API_BASE + "/api/paths/" + encodeURIComponent(id), {
+      method: "DELETE",
+      headers: { Accept: "application/json" },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: data?.error || res.statusText };
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.message || "network error" };
+  }
+}

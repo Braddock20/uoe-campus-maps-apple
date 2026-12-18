@@ -57,7 +57,7 @@ interface SubmissionRow {
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, X-Seed-Key',
   'Access-Control-Max-Age': '86400',
 };
@@ -640,7 +640,112 @@ async function handleSeed(env: Env, request: Request): Promise<Response> {
   return json({ ok: true, inserted: { poi: pois.length, unit: units.length } });
 }
 
+async function ensureFootpathTable(env: Env): Promise<void> {
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS footpath (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL DEFAULT 'Footpath',
+      highway TEXT NOT NULL DEFAULT 'footway',
+      surface TEXT NOT NULL DEFAULT 'unpaved',
+      source TEXT NOT NULL DEFAULT 'user-drawn',
+      coordinates TEXT NOT NULL,
+      deleted INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  ).run();
+}
+
+async function handlePathsList(env: Env): Promise<Response> {
+  await ensureFootpathTable(env);
+  const { results } = await env.DB.prepare(
+    'SELECT id, name, highway, surface, source, coordinates, created_at, updated_at FROM footpath WHERE deleted = 0 ORDER BY created_at'
+  ).all<{
+    id: string; name: string; highway: string; surface: string; source: string;
+    coordinates: string; created_at: string; updated_at: string;
+  }>();
+
+  const features = (results || []).map((row) => {
+    let coords: [number, number][] = [];
+    try { coords = JSON.parse(row.coordinates); } catch { coords = []; }
+    return {
+      type: 'Feature',
+      id: row.id,
+      properties: {
+        id: row.id,
+        name: row.name,
+        highway: row.highway,
+        surface: row.surface,
+        source: row.source,
+        user: true,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+      },
+      geometry: { type: 'LineString', coordinates: coords },
+    };
+  });
+
+  return json({ type: 'FeatureCollection', features });
+}
+
+async function handlePathCreate(env: Env, request: Request): Promise<Response> {
+  await ensureFootpathTable(env);
+  let body: unknown;
+  try { body = await request.json(); } catch { return badRequest('body must be valid JSON'); }
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    return badRequest('body must be a JSON object');
+  }
+  const payload = body as Record<string, unknown>;
+  const coordsRaw = payload.coordinates ?? (payload.geometry as any)?.coordinates;
+  if (!Array.isArray(coordsRaw) || coordsRaw.length < 2) {
+    return badRequest('coordinates must be a LineString with at least 2 positions');
+  }
+  const coordinates: [number, number][] = [];
+  for (const c of coordsRaw) {
+    if (!Array.isArray(c) || c.length < 2 || typeof c[0] !== 'number' || typeof c[1] !== 'number') {
+      return badRequest('each coordinate must be [lon, lat] numbers');
+    }
+    coordinates.push([c[0], c[1]]);
+  }
+  const id = text(payload.id).trim() || crypto.randomUUID();
+  const name = text(payload.name).trim() || 'Footpath';
+  const highway = text(payload.highway).trim() || 'footway';
+  const surface = text(payload.surface).trim() || 'unpaved';
+  const source = text(payload.source).trim() || 'user-drawn';
+  const now = new Date().toISOString();
+
+  await env.DB.prepare(
+    'INSERT INTO footpath (id, name, highway, surface, source, coordinates, deleted, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)'
+  ).bind(id, name, highway, surface, source, JSON.stringify(coordinates), now, now).run();
+
+  return json({
+    ok: true,
+    feature: {
+      type: 'Feature',
+      id,
+      properties: { id, name, highway, surface, source, user: true, created_at: now, updated_at: now },
+      geometry: { type: 'LineString', coordinates },
+    },
+  }, 201);
+}
+
+async function handlePathDelete(env: Env, id: string): Promise<Response> {
+  await ensureFootpathTable(env);
+  if (!id) return badRequest('path id required');
+  const now = new Date().toISOString();
+  const result = await env.DB.prepare(
+    'UPDATE footpath SET deleted = 1, updated_at = ? WHERE id = ? AND deleted = 0'
+  ).bind(now, id).run();
+  if (!result.meta.changes) {
+    return json({ error: 'path not found' }, 404);
+  }
+  return json({ ok: true, id, deleted: true });
+}
+
+
+
 export default {
+
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
       if (request.method === 'OPTIONS') {
@@ -671,6 +776,18 @@ export default {
         if (request.method === 'POST') return await handleSubmissionCreate(env, request);
         return json({ error: 'method not allowed' }, 405);
       }
+      if (path === '/api/paths') {
+        if (request.method === 'GET') return await handlePathsList(env);
+        if (request.method === 'POST') return await handlePathCreate(env, request);
+        return json({ error: 'method not allowed' }, 405);
+      }
+
+      if (path.startsWith('/api/paths/')) {
+        const id = decodeURIComponent(path.slice('/api/paths/'.length));
+        if (request.method === 'DELETE') return await handlePathDelete(env, id);
+        return json({ error: 'method not allowed' }, 405);
+      }
+
       if (path === '/api/seed') {
         if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
         return await handleSeed(env, request);

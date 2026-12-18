@@ -1,4 +1,4 @@
-/** User-drawn footpaths — persisted in localStorage, merged with base campus-paths. */
+/** Path helpers + optional offline cache. Prefer backend via data.ts. */
 
 const STORAGE_KEY = "uoe-apple-user-paths-v1";
 
@@ -26,12 +26,10 @@ export type PathCollection = {
   features: PathFeature[];
 };
 
-const EMPTY: PathCollection = { type: "FeatureCollection", features: [] };
-
 export function loadUserPaths(): PathCollection {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...EMPTY, features: [] };
+    if (!raw) return { type: "FeatureCollection", features: [] };
     const parsed = JSON.parse(raw);
     if (parsed?.type === "FeatureCollection" && Array.isArray(parsed.features)) {
       return {
@@ -41,9 +39,7 @@ export function loadUserPaths(): PathCollection {
         ),
       };
     }
-  } catch {
-    /* ignore corrupt storage */
-  }
+  } catch { /* ignore */ }
   return { type: "FeatureCollection", features: [] };
 }
 
@@ -58,15 +54,9 @@ export function mergePaths(base: any, user: PathCollection): PathCollection {
     return {
       ...f,
       id,
-      properties: {
-        ...props,
-        id,
-        user: false,
-        source: props.source || "base",
-      },
+      properties: { ...props, id, user: false, source: props.source || "base" },
     };
   });
-  // Apply locally hidden base paths
   let hidden: string[] = [];
   try {
     hidden = JSON.parse(localStorage.getItem("uoe-apple-hidden-base-paths") || "[]");
@@ -74,20 +64,16 @@ export function mergePaths(base: any, user: PathCollection): PathCollection {
     hidden = [];
   }
   const visibleBase = baseFeats.filter((f: any) => !hidden.includes(String(f.properties.id)));
-  return {
-    type: "FeatureCollection",
-    features: [...visibleBase, ...user.features],
-  };
+  const seen = new Set(visibleBase.map((f: any) => String(f.properties.id)));
+  const extra = user.features.filter((f) => !seen.has(String(f.properties.id)));
+  return { type: "FeatureCollection", features: [...visibleBase, ...extra] };
 }
 
 export function newPathId(): string {
   return "user-path-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
 }
 
-export function createPathFeature(
-  coords: [number, number][],
-  name?: string
-): PathFeature {
+export function createPathFeature(coords: [number, number][], name?: string): PathFeature {
   return {
     type: "Feature",
     properties: {
@@ -99,10 +85,7 @@ export function createPathFeature(
       user: true,
       created_at: new Date().toISOString(),
     },
-    geometry: {
-      type: "LineString",
-      coordinates: coords,
-    },
+    geometry: { type: "LineString", coordinates: coords },
   };
 }
 

@@ -664,14 +664,26 @@ export default function MapView(props: MapViewProps) {
     const filter: any = (cats && zoomMin) ? ["all", cats, zoomMin] : (cats || zoomMin);
     if (m.getLayer("poi-icons")) m.setFilter("poi-icons", filter);
 
-    if (m.getLayer("road-network")) m.setLayoutProperty("road-network", "visibility", p.showRoads ? "visible" : "none");
-    if (m.getLayer("road-case")) m.setLayoutProperty("road-case", "visibility", p.showRoads ? "visible" : "none");
-    if (m.getLayer("road-labels")) m.setLayoutProperty("road-labels", "visibility", p.showRoads ? "visible" : "none");
-    for (const id of ["campus-boundary-line", "campus-buildings-fill",
+    const pathsOnly = p.basemapId === "paths-only";
+    if (m.getLayer("road-network")) m.setLayoutProperty("road-network", "visibility", pathsOnly ? "none" : (p.showRoads ? "visible" : "none"));
+    if (m.getLayer("road-case")) m.setLayoutProperty("road-case", "visibility", pathsOnly ? "none" : (p.showRoads ? "visible" : "none"));
+    if (m.getLayer("road-labels")) m.setLayoutProperty("road-labels", "visibility", pathsOnly ? "none" : (p.showRoads ? "visible" : "none"));
+    const campusIds = ["campus-boundary-line", "campus-buildings-fill",
                       "campus-buildings-line", "campus-buildings-3d", "campus-buildings-labels",
                       "other-buildings-fill", "other-buildings-line", "verified-fill", "verified-line", "verified-labels",
-                      "campus-path-lines", "campus-path-labels"]) {
-      if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", p.showCampus ? "visible" : "none");
+                      "campus-vegetation-fill", "campus-sports-fill", "campus-sports-line",
+                      "poi-icons", "poi-labels"];
+    for (const id of campusIds) {
+      if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", pathsOnly ? "none" : (p.showCampus ? "visible" : "none"));
+    }
+    // Paths always visible in paths-only mode (bright for gap-filling)
+    for (const id of ["campus-path-lines", "campus-path-labels", "draft-path-line", "draft-path-points"]) {
+      if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "visible");
+    }
+    if (pathsOnly && m.getLayer("campus-path-lines")) {
+      m.setPaintProperty("campus-path-lines", "line-color", "#ffeb3b");
+      m.setPaintProperty("campus-path-lines", "line-width", 4);
+      m.setPaintProperty("campus-path-lines", "line-opacity", 1);
     }
 
     // route

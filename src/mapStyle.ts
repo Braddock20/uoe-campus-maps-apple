@@ -77,6 +77,17 @@ export const BASEMAPS: Basemap[] = [
     note: "Esri World Imagery (aerial / satellite)"
   },
   {
+    id: "paths-only",
+    label: "Paths only",
+    kind: "raster",
+    tiles: [
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+    ],
+    attribution: "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics",
+    maxzoom: 19,
+    note: "Satellite with only footpaths — for gap filling"
+  },
+  {
     id: "hybrid",
     label: "Hybrid",
     kind: "raster",
