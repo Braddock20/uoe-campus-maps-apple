@@ -21,10 +21,15 @@ export interface MapViewProps {
   showRoads: boolean;
   showCampus: boolean;
   selectedCategories: string[];
+  editMode?: "navigate" | "draw-path" | "delete-path";
+  draftCoords?: [number, number][];
   onSelectPoi: (p: Poi) => void;
   onMapClick: (lon: number, lat: number) => void;
   onViewportChange: (bbox: number[]) => void;
   onBasemapChange: (id: string) => void;
+  onPathClick?: (pathId: string, isUser: boolean) => void;
+  onDrawClick?: (lon: number, lat: number) => void;
+  onDrawDoubleClick?: () => void;
 }
 
 function poisToGeojson(pois: Poi[]): any {
@@ -92,7 +97,8 @@ export default function MapView(props: MapViewProps) {
         [35.326222299988615, 0.597859251534749],
       ],
       attributionControl: { compact: false },
-      cooperativeGestures: false
+      cooperativeGestures: false,
+      doubleClickZoom: true
     });
     mapRef.current = map;
     (window as any).__uoeMap = map;
@@ -433,6 +439,33 @@ export default function MapView(props: MapViewProps) {
       }
 
       // Verified named facilities (gold outline)
+      
+      if (!m.getSource("draft-path")) {
+        m.addSource("draft-path", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] }
+        });
+        m.addLayer({
+          id: "draft-path-line", type: "line", source: "draft-path",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: {
+            "line-color": "#1a73e8",
+            "line-width": 4,
+            "line-opacity": 0.95,
+            "line-dasharray": [1.5, 1]
+          }
+        });
+        m.addLayer({
+          id: "draft-path-points", type: "circle", source: "draft-path",
+          paint: {
+            "circle-radius": 5,
+            "circle-color": "#1a73e8",
+            "circle-stroke-width": 2,
+            "circle-stroke-color": "#ffffff"
+          }
+        });
+      }
+
       if (!m.getSource("campus-verified")) {
         m.addSource("campus-verified", {
           type: "geojson",
@@ -465,7 +498,7 @@ export default function MapView(props: MapViewProps) {
       }
 
       if (!m.getSource("campus-paths")) {
-        m.addSource("campus-paths", { type: "geojson", data: p.paths });
+        m.addSource("campus-paths", { type: "geojson", data: p.paths, promoteId: "id" });
         m.addLayer({
           id: "campus-path-lines", type: "line", source: "campus-paths", minzoom: 13,
           layout: { "line-cap": "round", "line-join": "round" },
@@ -558,10 +591,37 @@ export default function MapView(props: MapViewProps) {
     map.on("click", (e: any) => {
       const p = propsRef.current;
       if (e.defaultPrevented) return;
+      const mode = p.editMode || "navigate";
+      if (mode === "draw-path") {
+        p.onDrawClick?.(e.lngLat.lng, e.lngLat.lat);
+        return;
+      }
+      if (mode === "delete-path") {
+        // Prefer path features under the cursor
+        const feats = map.queryRenderedFeatures(e.point, { layers: ["campus-path-lines"] });
+        if (feats?.length) {
+          const f = feats[0];
+          const id = String(f.properties?.id || f.id || "");
+          const isUser = f.properties?.user === true || f.properties?.user === "true" || f.properties?.source === "user-drawn";
+          if (id) p.onPathClick?.(id, !!isUser);
+          return;
+        }
+        return;
+      }
       p.onMapClick(e.lngLat.lng, e.lngLat.lat);
     });
 
+    map.on("dblclick", (e: any) => {
+      const p = propsRef.current;
+      if ((p.editMode || "navigate") === "draw-path") {
+        e.preventDefault();
+        p.onDrawDoubleClick?.();
+      }
+    });
+
     map.on("click", "poi-icons", (e: any) => {
+      const mode = propsRef.current.editMode || "navigate";
+      if (mode !== "navigate") return;
       e.preventDefault();
       const f = e.features?.[0];
       if (!f) return;
@@ -622,6 +682,41 @@ export default function MapView(props: MapViewProps) {
         : { type: "FeatureCollection", features: [] });
     }
 
+
+    // live draft path while drawing
+    const draft = m.getSource("draft-path") as GeoJSONSource | undefined;
+    if (draft) {
+      const coords = p.draftCoords || [];
+      if (coords.length === 0) {
+        draft.setData({ type: "FeatureCollection", features: [] });
+      } else if (coords.length === 1) {
+        draft.setData({
+          type: "FeatureCollection",
+          features: [{
+            type: "Feature",
+            properties: {},
+            geometry: { type: "Point", coordinates: coords[0] }
+          }]
+        });
+      } else {
+        draft.setData({
+          type: "FeatureCollection",
+          features: [
+            {
+              type: "Feature",
+              properties: {},
+              geometry: { type: "LineString", coordinates: coords }
+            },
+            ...coords.map((c, i) => ({
+              type: "Feature" as const,
+              properties: { i },
+              geometry: { type: "Point" as const, coordinates: c }
+            }))
+          ]
+        });
+      }
+    }
+
     // selected marker
     if (p.selected) {
       const el = document.createElement("div");
@@ -661,7 +756,7 @@ export default function MapView(props: MapViewProps) {
       userMarker.current = null;
     }
   }, [props.pois, props.route, props.selected, props.gps, props.showRoads, props.showCampus, props.sports, props.vegetation,
-      props.roads, props.buildings, props.paths, props.boundary,
+      props.roads, props.buildings, props.paths, props.boundary, props.draftCoords, props.editMode,
       props.selectedCategories, props.basemapId]);
 
   // ---- basemap switching (full style swap so vector-canvas themes work)

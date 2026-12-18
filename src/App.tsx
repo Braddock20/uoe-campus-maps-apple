@@ -6,6 +6,7 @@ import CategoryBar from "./components/CategoryBar";
 import PlaceCard from "./components/PlaceCard";
 import RoutePanel from "./components/RoutePanel";
 import AddPlaceDialog from "./components/AddPlaceDialog";
+import EditToolbar, { type EditMode } from "./components/EditToolbar";
 import type { Area, Costing, GpsState, Poi, Route, SearchHit, Unit } from "./types";
 import { apiHealth, loadPois, loadStaticAreas, loadUnits, submitPlace } from "./data";
 import { searchEverything } from "./search";
@@ -13,6 +14,10 @@ import { fetchRoute, COSTING_LABEL, buildCampusGraph } from "./routing";
 import { GpsController } from "./gps";
 import { formatDistance, formatDuration, haversine, COVERAGE_BOUNDS, COVERAGE_CENTER, CAMERA, ANCHOR_BUILDING } from "./geo";
 import { BASEMAPS } from "./mapStyle";
+import {
+  loadUserPaths, saveUserPaths, mergePaths, createPathFeature,
+  downloadGeoJSON, type PathCollection
+} from "./pathStore";
 import { categoryMeta } from "./categories";
 
 const EMPTY_GEO = { type: "FeatureCollection", features: [] };
@@ -23,6 +28,13 @@ export default function App() {
   const [areas, setAreas] = useState<Area[]>([]);
   const [buildings, setBuildings] = useState<any>(EMPTY_GEO);
   const [paths, setPaths] = useState<any>(EMPTY_GEO);
+  const [basePaths, setBasePaths] = useState<any>(EMPTY_GEO);
+  const [userPaths, setUserPaths] = useState<PathCollection>(() => loadUserPaths());
+  const [editMode, setEditMode] = useState<EditMode>("navigate");
+  const [draftCoords, setDraftCoords] = useState<[number, number][]>([]);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [editStatus, setEditStatus] = useState("");
+  const shellRef = useRef<HTMLElement | null>(null);
   const [roads, setRoads] = useState<any>(EMPTY_GEO);
   const [boundary, setBoundary] = useState<any>(EMPTY_GEO);
   const [sports, setSports] = useState<any>(EMPTY_GEO);
@@ -70,14 +82,17 @@ export default function App() {
       setAreas(a);
       const [b, pa, r, bd, sp, vg] = await Promise.all([
         fetch("/data/campus-buildings.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
-        fetch("/data/campus-paths.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
+        fetch("/data/campus-paths.geojson").then(x => x.json()).catch(() => EMPTY_GEO), // paths
         fetch("/data/roads.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
         fetch("/data/campus-boundary.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
         fetch("/data/campus-sports.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
         fetch("/data/campus-vegetation.geojson").then(x => x.json()).catch(() => EMPTY_GEO)
       ]);
       if (!alive) return;
-      setBuildings(b); setPaths(pa); setRoads(r); setBoundary(bd); setSports(sp); setVegetation(vg);
+      setBuildings(b); setBasePaths(pa); setRoads(r); setBoundary(bd); setSports(sp); setVegetation(vg);
+      const up = loadUserPaths();
+      setUserPaths(up);
+      setPaths(mergePaths(pa, up));
       try { buildCampusGraph(pa); } catch { /* graph optional */ }
       const health = await apiHealth();
       if (!alive) return;
@@ -192,6 +207,112 @@ export default function App() {
     });
   }, []);
 
+  
+  const persistUserPaths = useCallback((next: PathCollection) => {
+    setUserPaths(next);
+    saveUserPaths(next);
+    setPaths(mergePaths(basePaths, next));
+    try { /* rebuild routing graph when available */ } catch { /* optional */ }
+  }, [basePaths]);
+
+  const onEditMode = useCallback((m: EditMode) => {
+    setEditMode(m);
+    setDraftCoords([]);
+    setEditStatus(
+      m === "draw-path" ? "Draw mode: tap the map to place path points."
+      : m === "delete-path" ? "Delete mode: tap a path to remove it."
+      : ""
+    );
+  }, []);
+
+  const onDrawClick = useCallback((lon: number, lat: number) => {
+    setDraftCoords(prev => [...prev, [lon, lat]]);
+  }, []);
+
+  const onUndoVertex = useCallback(() => {
+    setDraftCoords(prev => prev.slice(0, -1));
+  }, []);
+
+  const onCancelDraw = useCallback(() => {
+    setDraftCoords([]);
+    setEditStatus("Drawing cancelled.");
+  }, []);
+
+  const onFinishPath = useCallback(() => {
+    setDraftCoords(prev => {
+      if (prev.length < 2) {
+        setEditStatus("Need at least 2 points to save a path.");
+        return prev;
+      }
+      const feat = createPathFeature(prev);
+      const next: PathCollection = {
+        type: "FeatureCollection",
+        features: [...userPaths.features, feat],
+      };
+      persistUserPaths(next);
+      setEditStatus(`Saved path (${prev.length} points).`);
+      return [];
+    });
+  }, [userPaths, persistUserPaths]);
+
+  const onDrawDoubleClick = useCallback(() => {
+    onFinishPath();
+  }, [onFinishPath]);
+
+  const onPathClick = useCallback((pathId: string, isUser: boolean) => {
+    if (editMode !== "delete-path") return;
+    if (isUser) {
+      const next: PathCollection = {
+        type: "FeatureCollection",
+        features: userPaths.features.filter(f => f.properties.id !== pathId),
+      };
+      persistUserPaths(next);
+      setEditStatus("User path deleted.");
+    } else {
+      // Hide base path locally by storing a tombstone list
+      const hiddenKey = "uoe-apple-hidden-base-paths";
+      let hidden: string[] = [];
+      try { hidden = JSON.parse(localStorage.getItem(hiddenKey) || "[]"); } catch { hidden = []; }
+      if (!hidden.includes(pathId)) hidden.push(pathId);
+      localStorage.setItem(hiddenKey, JSON.stringify(hidden));
+      setPaths((prev: any) => ({
+        type: "FeatureCollection",
+        features: (prev?.features || []).filter((f: any) => String(f.properties?.id || f.id) !== pathId),
+      }));
+      setEditStatus("Base path hidden on this device.");
+    }
+  }, [editMode, userPaths, persistUserPaths]);
+
+  const onExportPaths = useCallback(() => {
+    downloadGeoJSON(
+      { type: "FeatureCollection", features: paths?.features || [] },
+      "uoe-campus-paths-export.geojson"
+    );
+    setEditStatus("Exported paths GeoJSON.");
+  }, [paths]);
+
+  const onClearUserPaths = useCallback(() => {
+    if (!confirm("Delete all paths you drew on this device?")) return;
+    persistUserPaths({ type: "FeatureCollection", features: [] });
+    setEditStatus("Cleared your drawn paths.");
+  }, [persistUserPaths]);
+
+  const onToggleFullscreen = useCallback(() => {
+    const el = shellRef.current || document.documentElement;
+    if (!document.fullscreenElement) {
+      el.requestFullscreen?.().then(() => setFullscreen(true)).catch(() => {});
+    } else {
+      document.exitFullscreen?.().then(() => setFullscreen(false)).catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    const onFs = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+
   const onMapClick = useCallback((lon: number, lat: number) => {
 
     if (pickMode) {
@@ -262,7 +383,7 @@ export default function App() {
   }, []);
 
   return (
-    <main className="app-shell">
+    <main className="app-shell" ref={shellRef as any}>
       <TopBar
         query={query}
         onQuery={setQuery}
@@ -274,6 +395,8 @@ export default function App() {
         onLocate={locateMe}
         gpsActive={gps.status === "active"}
         apiOnline={apiOnline}
+        fullscreen={fullscreen}
+        onToggleFullscreen={onToggleFullscreen}
       />
       <div className="layer-switch" role="group" aria-label="Map layer">
         {[["uoe-apple","Map"],["satellite","Satellite"],["hybrid","Hybrid"]].map(([id,label]) => (
@@ -431,7 +554,7 @@ export default function App() {
           </footer>
         </aside>
 
-        <div className="map-wrap">
+        <div className={"map-wrap" + (editMode !== "navigate" ? " edit-" + editMode : "")}>
           <MapView
             pois={categories.length ? categoryPois : pois}
             areas={areas}
@@ -457,6 +580,23 @@ export default function App() {
             onMapClick={onMapClick}
             onViewportChange={onViewportChange}
             onBasemapChange={setBasemapId}
+            editMode={editMode}
+            draftCoords={draftCoords}
+            onDrawClick={onDrawClick}
+            onDrawDoubleClick={onDrawDoubleClick}
+            onPathClick={onPathClick}
+          />
+          <EditToolbar
+            mode={editMode}
+            onMode={onEditMode}
+            drawingPoints={draftCoords.length}
+            onFinishPath={onFinishPath}
+            onCancelDraw={onCancelDraw}
+            onUndoVertex={onUndoVertex}
+            onExport={onExportPaths}
+            onClearUserPaths={onClearUserPaths}
+            userPathCount={userPaths.features.length}
+            status={editStatus}
           />
           <div className="map-hint">University of Eldoret main campus · Chepkoilel</div>
           {pickMode && <div className="pick-banner">Tap the map to set your starting point</div>}
