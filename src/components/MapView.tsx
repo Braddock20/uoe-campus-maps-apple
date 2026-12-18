@@ -609,9 +609,14 @@ export default function MapView(props: MapViewProps) {
           paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.85 }
         });
         m.addLayer({
+          id: "active-route-case", type: "line", source: "active-route",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.85 }
+        });
+        m.addLayer({
           id: "active-route-line", type: "line", source: "active-route",
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": "#1a73e8", "line-width": 5.5, "line-opacity": 0.95 }
+          paint: { "line-color": "#2b2b2b", "line-width": 5.5, "line-opacity": 0.95 }
         });
       }
       // Facility names should sit at their curated point coordinates, not be
@@ -853,9 +858,9 @@ export default function MapView(props: MapViewProps) {
     if (p.selected) {
       const el = document.createElement("div");
       el.className = "pin-selected";
-      el.innerHTML = '<div class="pin-body"></div>';
+      el.innerHTML = '<div class="pin-dest-glow"></div><div class="pin-dest-core"></div>';
       if (!selectedMarker.current) {
-        selectedMarker.current = new Marker({ element: el, anchor: "bottom" })
+        selectedMarker.current = new Marker({ element: el, anchor: "center" })
           .setLngLat([p.selected.lon, p.selected.lat]).addTo(m);
       } else {
         selectedMarker.current.setLngLat([p.selected.lon, p.selected.lat]);
@@ -865,17 +870,23 @@ export default function MapView(props: MapViewProps) {
       selectedMarker.current = null;
     }
 
-    // user marker + accuracy
+    // user location tracker — black navigation puck
     const g = p.gps.position;
     if (g) {
       const el = document.createElement("div");
       el.className = "pin-user";
-      el.innerHTML = '<div class="user-dot"></div><div class="user-pulse"></div>';
+      el.innerHTML = '<div class="nav-halo"></div><div class="nav-puck"><div class="nav-arrow"></div></div>';
+      const heading = typeof g.heading === "number" && isFinite(g.heading) ? g.heading : 0;
+      const puck = el.querySelector(".nav-puck") as HTMLElement | null;
+      if (puck) puck.style.transform = `rotate(${heading}deg)`;
       if (!userMarker.current) {
         userMarker.current = new Marker({ element: el, anchor: "center" })
           .setLngLat([g.lon, g.lat]).addTo(m);
       } else {
         userMarker.current.setLngLat([g.lon, g.lat]);
+        const existing = userMarker.current.getElement();
+        const ep = existing.querySelector(".nav-puck") as HTMLElement | null;
+        if (ep) ep.style.transform = `rotate(${heading}deg)`;
       }
       const acc = m.getSource("user-accuracy") as GeoJSONSource | undefined;
       if (acc) {
