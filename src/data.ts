@@ -60,7 +60,14 @@ export async function loadPois(query: PoiQuery = {}): Promise<{ pois: Poi[]; sou
       const res = await fetch(p.toString(), { headers: { Accept: "application/json" } });
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data?.features)) return { pois: data.features, source: "api" };
+        if (Array.isArray(data?.features)) {
+          // Preserve curated campus records while adding fresh API/community POIs.
+          const bundled = await loadStaticPois();
+          const merged = new Map<string, Poi>();
+          for (const item of bundled) merged.set(item.id, item);
+          for (const item of data.features as Poi[]) merged.set(item.id, item);
+          return { pois: Array.from(merged.values()), source: "api" };
+        }
       }
     } catch { /* fall through to the bundled dataset */ }
   }
