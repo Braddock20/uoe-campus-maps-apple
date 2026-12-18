@@ -622,9 +622,10 @@ export default function MapView(props: MapViewProps) {
             "line-gradient": [
               "interpolate", ["linear"], ["line-progress"],
               0.0, "#ff6b35",
-              0.04, "#e85a2a",
-              0.10, "#3a3a3c",
-              0.18, "#1c1c1e",
+              0.025, "#ff6b35",
+              0.06, "#c44a2a",
+              0.11, "#2a2a2c",
+              0.16, "#1c1c1e",
               1.0, "#1c1c1e"
             ]
           }

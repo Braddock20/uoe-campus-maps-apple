@@ -123,7 +123,7 @@ export default function App() {
       setUserPaths(combined);
       saveUserPaths(combined);
       setPaths(mergePaths(pa, combined));
-      try { buildCampusGraph(pa); } catch { /* graph optional */ }
+      try { buildCampusGraph(mergePaths(pa, combined), r); } catch { /* graph optional */ }
       const health = await apiHealth();
       if (!alive) return;
       setApiOnline(health?.ok === true);
@@ -267,9 +267,10 @@ export default function App() {
   const persistUserPaths = useCallback((next: PathCollection) => {
     setUserPaths(next);
     saveUserPaths(next);
-    setPaths(mergePaths(basePaths, next));
-    try { /* rebuild routing graph when available */ } catch { /* optional */ }
-  }, [basePaths]);
+    const merged = mergePaths(basePaths, next);
+    setPaths(merged);
+    try { buildCampusGraph(merged, roads); } catch { /* optional */ }
+  }, [basePaths, roads]);
 
   const onEditMode = useCallback((m: EditMode) => {
     setEditMode(m);
@@ -528,24 +529,47 @@ export default function App() {
 
 
   const onMapClick = useCallback((lon: number, lat: number) => {
+    // Editing modes handle their own clicks inside MapView
+    if (editMode !== "navigate") return;
 
     if (pickMode) {
       setManualStart([lon, lat]);
       gpsCtl.current?.setManual(lon, lat, "Start point picked on the map");
       setPickMode(false);
-      setStatus("Start point set. Press Directions to route from here.");
+      setStatus("Start point set.");
       return;
     }
+
+    // Snap to a nearby place if very close; otherwise drop a pin anywhere
     const near = pois
       .map(p => ({ p, d: haversine(lat, lon, p.lat, p.lon) }))
       .sort((a, b) => a.d - b.d)[0];
-    if (near && near.d < 60) selectHit({
-      id: near.p.id, name: near.p.name || near.p.label, category: near.p.category,
-      subcategory: near.p.subcategory, label: near.p.label, lat: near.p.lat, lon: near.p.lon,
-      address: near.p.address, source: near.p.source, verified: near.p.verified,
-      kind: "poi", distance_m: Math.round(near.d)
-    });
-  }, [pois, pickMode, selectHit]);
+    if (near && near.d < 35) {
+      selectHit({
+        id: near.p.id, name: near.p.name || near.p.label, category: near.p.category,
+        subcategory: near.p.subcategory, label: near.p.label, lat: near.p.lat, lon: near.p.lon,
+        address: near.p.address, source: near.p.source, verified: near.p.verified,
+        kind: "poi", distance_m: Math.round(near.d)
+      });
+      return;
+    }
+
+    // Drop destination anywhere on the map
+    const dropped: SearchHit = {
+      id: "drop-" + lon.toFixed(5) + "-" + lat.toFixed(5),
+      name: "Dropped pin",
+      category: "Services",
+      subcategory: "",
+      label: "Dropped pin",
+      lat, lon,
+      address: "",
+      source: "map-drop",
+      verified: false,
+      kind: "poi",
+      distance_m: null,
+    };
+    selectHit(dropped);
+  }, [pois, pickMode, selectHit, editMode]);
 
   const onViewportChange = useCallback((bbox: number[]) => {
     const map = mapRef.current;

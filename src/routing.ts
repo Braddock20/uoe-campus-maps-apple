@@ -95,28 +95,63 @@ async function osrm(from: [number, number], to: [number, number], costing: Costi
   };
 }
 
+function snapEnds(r: Route, from: [number, number], to: [number, number]): Route {
+  const geom = r.geometry?.length ? r.geometry.map(c => [c[0], c[1]] as [number, number]) : [];
+  if (!geom.length) return { ...r, geometry: [from, to] };
+  geom[0] = [from[0], from[1]];
+  geom[geom.length - 1] = [to[0], to[1]];
+  return { ...r, geometry: geom };
+}
+
 export async function fetchRoute(
   from: [number, number],
   to: [number, number],
   costing: Costing = "pedestrian"
 ): Promise<Route> {
-  // Prefer the campus footpath graph when both ends are on campus (walking only).
+  const candidates: Route[] = [];
+
+  // 1) Campus A* — usually the shortest on-campus walk
   if (costing === "pedestrian" && nearCampus(from[0], from[1]) && nearCampus(to[0], to[1])) {
-    const local = campusWalk(from, to);
-    if (local && local.distance_m > 0) return local;
+    try {
+      const local = campusWalk(from, to);
+      if (local && local.distance_m > 0) candidates.push(snapEnds(local, from, to));
+    } catch { /* ignore */ }
   }
 
-  let lastError = "Routing service unavailable.";
-  try {
-    const v = await valhalla(from, to, costing);
-    if (v) return v;
-    lastError = "Valhalla returned no route.";
-  } catch (e: any) { lastError = e?.message ?? lastError; }
+  // 2) OSRM foot/bike/car
   try {
     const o = await osrm(from, to, costing);
-    if (o) return o;
-  } catch { /* keep the first error */ }
-  throw new Error(lastError);
+    if (o) candidates.push(snapEnds(o, from, to));
+  } catch { /* ignore */ }
+
+  // 3) Valhalla
+  try {
+    const v = await valhalla(from, to, costing);
+    if (v) candidates.push(snapEnds(v, from, to));
+  } catch { /* ignore */ }
+
+  if (!candidates.length) {
+    // Last resort: straight line so the thread always joins both markers
+    const R = 6371000;
+    const toRad = (d: number) => (d * Math.PI) / 180;
+    const dLat = toRad(to[1] - from[1]);
+    const dLon = toRad(to[0] - from[0]);
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(from[1])) * Math.cos(toRad(to[1])) * Math.sin(dLon / 2) ** 2;
+    const d = 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+    return {
+      geometry: [from, to],
+      steps: [],
+      distance_m: Math.round(d),
+      duration_s: Math.round(d / 1.35),
+      costing,
+      source: "Direct",
+    };
+  }
+
+  // Google-like behaviour: choose the shortest candidate
+  candidates.sort((a, b) => a.distance_m - b.distance_m);
+  return candidates[0];
 }
 
 export const COSTING_LABEL = COSTING_NAMES;
