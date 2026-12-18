@@ -206,9 +206,21 @@ export default function App() {
     setStatus("Calculating a route…");
     try {
       const r = await fetchRoute(from, [dest.lon, dest.lat], costing);
-      setRoute(r);
-      const b = r.geometry.reduce((acc: any, c: any) => acc.extend(c), new maplibregl.LngLatBounds(r.geometry[0] as [number, number], r.geometry[0] as [number, number]));
-      mapGet()?.fitBounds(b, { padding: { top: 90, bottom: 120, left: 60, right: 60 } });
+      // Snap endpoints so the thread meets the puck and destination pin with no gap
+      const geom = r.geometry?.length ? [...r.geometry] : [];
+      if (geom.length) {
+        geom[0] = [from[0], from[1]];
+        geom[geom.length - 1] = [dest.lon, dest.lat];
+      }
+      const snapped = { ...r, geometry: geom };
+      setRoute(snapped);
+      if (geom.length >= 2) {
+        const b = geom.reduce(
+          (acc: any, c: any) => acc.extend(c),
+          new maplibregl.LngLatBounds(geom[0] as [number, number], geom[0] as [number, number])
+        );
+        mapGet()?.fitBounds(b, { padding: { top: 100, bottom: 140, left: 48, right: 48 }, maxZoom: 18 });
+      }
       setStatus("Route ready: " + formatDistance(r.distance_m) + ", about " + formatDuration(r.duration_s));
     } catch (e: any) {
       setStatus("Could not calculate a route: " + (e?.message ?? "routing service unavailable"));
@@ -217,19 +229,19 @@ export default function App() {
     }
   }, [selectedPoi, selectedHit, gps.position, manualStart, costing]);
 
-  // Auto-draw the navigation thread when a place is selected and we know where you are
+  // Auto-draw route only when destination / start mode changes — NOT on every GPS tick
+  const destKey = selectedPoi?.id || selectedHit?.id || "";
+  const hasStart = !!(gps.position || manualStart);
   useEffect(() => {
-    const dest = selectedPoi || selectedHit;
-    if (!dest) return;
-    const hasStart = !!(gps.position || manualStart);
+    if (!destKey) return;
     if (!hasStart) {
       setStatus("Turn on location (☰ → My location) to see the route.");
       return;
     }
-    // slight debounce so rapid taps don't spam routers
-    const t = window.setTimeout(() => { void goDirections(); }, 280);
+    const t = window.setTimeout(() => { void goDirections(); }, 320);
     return () => window.clearTimeout(t);
-  }, [selectedPoi, selectedHit, gps.position, manualStart, costing, goDirections]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [destKey, hasStart, costing]);
 
   // ---------------------------------------------------------------- GPS
   const locateMe = useCallback(() => {

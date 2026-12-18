@@ -271,77 +271,31 @@ footer { font-size: 10px; color: #9aa0a6; line-height: 1.5; }
   font-size: 13px; box-shadow: var(--shadow-lg);
 }
 
-/* map markers — navigation puck + destination (reference design) */
+/* map markers — premium navigation design */
 .pin-selected {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   position: relative;
-}
-.pin-selected .pin-dest-glow {
-  position: absolute;
-  inset: -8px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 107, 53, 0.45) 0%, rgba(255, 107, 53, 0) 70%);
   pointer-events: none;
 }
-.pin-selected .pin-dest-core {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: #ff6b35;
-  box-shadow: 0 2px 8px rgba(255, 107, 53, 0.45);
-}
-.pin-selected .pin-dest-core::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
-  border-radius: 50%;
-  background: #fff;
-}
+.pin-selected svg { display: block; width: 32px; height: 32px; overflow: visible; }
 
-/* Exact location tracker: black disc + white navigation arrow */
 .pin-user {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   position: relative;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.35));
+  pointer-events: none;
 }
-.pin-user .nav-puck {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: #1a1a1a;
+.pin-user .nav-puck-wrap {
+  width: 52px;
+  height: 52px;
   display: grid;
   place-items: center;
   transform-origin: 50% 50%;
   will-change: transform;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.28));
 }
-.pin-user .nav-arrow {
-  width: 0;
-  height: 0;
-  border-left: 8px solid transparent;
-  border-right: 8px solid transparent;
-  border-bottom: 14px solid #ffffff;
-  margin-top: -2px;
-  border-radius: 2px;
-}
-/* Soft accuracy halo under the puck */
-.pin-user .nav-halo {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 64px;
-  height: 64px;
-  margin: -32px 0 0 -32px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(26, 26, 26, 0.12) 0%, rgba(26, 26, 26, 0) 70%);
-  pointer-events: none;
-  z-index: -1;
-}
+.pin-user svg { display: block; width: 48px; height: 48px; overflow: visible; }
 
 /* modal */
 .modal-backdrop {

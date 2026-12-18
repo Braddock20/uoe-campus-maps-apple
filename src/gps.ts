@@ -70,12 +70,23 @@ export class GpsController {
         this.coarseTried = true;
         this.emit({
           status: "active", method: "watch",
-          position: this.toPosition(pos),
+          position: (() => {
+            const next = this.toPosition(pos);
+            const prev = this.state.position;
+            if (prev) {
+              const dlat = (next.lat - prev.lat) * 111320;
+              const dlon = (next.lon - prev.lon) * 111320 * Math.cos(next.lat * Math.PI / 180);
+              const dist = Math.hypot(dlat, dlon);
+              // Ignore sub-metre jitter that makes the map feel unstable
+              if (dist < 1.2 && next.heading === prev.heading) return prev;
+            }
+            return next;
+          })(),
           message: "GPS active · accuracy ±" + Math.round(pos.coords.accuracy ?? 0) + " m"
         });
       },
       err => this.onError(err),
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }
     );
   }
 

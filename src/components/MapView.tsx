@@ -593,32 +593,40 @@ export default function MapView(props: MapViewProps) {
         m.addSource("user-accuracy", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         m.addLayer({
           id: "user-accuracy-fill", type: "fill", source: "user-accuracy",
-          paint: { "fill-color": "#1a73e8", "fill-opacity": 0.13 }
+          paint: { "fill-color": "#111111", "fill-opacity": 0.06 }
         });
         m.addLayer({
           id: "user-accuracy-line", type: "line", source: "user-accuracy",
-          paint: { "line-color": "#1a73e8", "line-width": 1, "line-opacity": 0.4 }
+          paint: { "line-color": "#111111", "line-width": 1, "line-opacity": 0.15 }
         });
       }
 
       if (!m.getSource("active-route")) {
-        m.addSource("active-route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m.addSource("active-route", { type: "geojson", data: { type: "FeatureCollection", features: [] }, lineMetrics: true });
         m.addLayer({
           id: "active-route-casing", type: "line", source: "active-route",
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
             "line-color": "#ffffff",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 8, 16, 12, 18, 16],
-            "line-opacity": 0.9
+            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 9, 16, 13, 18, 17],
+            "line-opacity": 0.92
           }
         });
         m.addLayer({
           id: "active-route-line", type: "line", source: "active-route",
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
-            "line-color": "#1c1c1e",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 4, 16, 6.5, 18, 9],
-            "line-opacity": 0.96
+            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 4.5, 16, 7, 18, 9.5],
+            "line-opacity": 1,
+            // Smooth orange → charcoal fade at the start (near you), solid to destination
+            "line-gradient": [
+              "interpolate", ["linear"], ["line-progress"],
+              0.0, "#ff6b35",
+              0.04, "#e85a2a",
+              0.10, "#3a3a3c",
+              0.18, "#1c1c1e",
+              1.0, "#1c1c1e"
+            ]
           }
         });
       }
@@ -792,18 +800,6 @@ export default function MapView(props: MapViewProps) {
       }
     }
 
-    // route thread (user → destination)
-    const rs = m.getSource("active-route") as GeoJSONSource | undefined;
-    if (rs) {
-      rs.setData(p.route
-        ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: p.route.geometry } }
-        : { type: "FeatureCollection", features: [] });
-      // keep the thread above buildings/paths
-      for (const id of ["active-route-casing", "active-route-line"]) {
-        if (m.getLayer(id)) m.moveLayer(id);
-      }
-    }
-
 
 
     // selected path vertices for reshape
@@ -861,53 +857,126 @@ export default function MapView(props: MapViewProps) {
       }
     }
 
-    // selected marker
-    if (p.selected) {
-      const el = document.createElement("div");
-      el.className = "pin-selected";
-      el.innerHTML = '<div class="pin-dest-glow"></div><div class="pin-dest-core"></div>';
+
+  }, [props.pois, props.showRoads, props.showCampus, props.sports, props.vegetation,
+      props.roads, props.buildings, props.paths, props.boundary, props.draftCoords, props.editMode, props.selectedPathCoords, props.view3d,
+      props.selectedCategories, props.basemapId]);
+
+  
+  // ---- route geometry only (does not rebuild other layers)
+  const lastRouteRef = useRef<string>("");
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !readyRef.current) return;
+    const rs = m.getSource("active-route") as GeoJSONSource | undefined;
+    if (!rs) return;
+    const key = props.route ? JSON.stringify(props.route.geometry) : "";
+    if (key === lastRouteRef.current) return;
+    lastRouteRef.current = key;
+    rs.setData(props.route
+      ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: props.route.geometry } }
+      : { type: "FeatureCollection", features: [] });
+    for (const id of ["active-route-casing", "active-route-line"]) {
+      if (m.getLayer(id)) try { m.moveLayer(id); } catch { /* ignore */ }
+    }
+  }, [props.route]);
+
+  // ---- destination pin
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !readyRef.current) return;
+    if (props.selected) {
       if (!selectedMarker.current) {
+        const el = document.createElement("div");
+        el.className = "pin-selected";
+        el.innerHTML = `<svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <defs>
+            <radialGradient id="destGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ff6b35" stop-opacity="0.55"/>
+              <stop offset="70%" stop-color="#ff6b35" stop-opacity="0.12"/>
+              <stop offset="100%" stop-color="#ff6b35" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="16" cy="16" r="15" fill="url(#destGlow)"/>
+          <circle cx="16" cy="16" r="9" fill="#ff6b35"/>
+          <circle cx="16" cy="16" r="3.6" fill="#ffffff"/>
+        </svg>`;
         selectedMarker.current = new Marker({ element: el, anchor: "center" })
-          .setLngLat([p.selected.lon, p.selected.lat]).addTo(m);
+          .setLngLat([props.selected.lon, props.selected.lat]).addTo(m);
       } else {
-        selectedMarker.current.setLngLat([p.selected.lon, p.selected.lat]);
+        selectedMarker.current.setLngLat([props.selected.lon, props.selected.lat]);
       }
     } else if (selectedMarker.current) {
       selectedMarker.current.remove();
       selectedMarker.current = null;
     }
+  }, [props.selected]);
 
-    // user location tracker — black navigation puck
-    const g = p.gps.position;
-    if (g) {
+  // ---- user nav puck (GPS only — cheap)
+  const lastGpsRef = useRef<{ lon: number; lat: number; heading: number | null } | null>(null);
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !readyRef.current) return;
+    const g = props.gps.position;
+    if (!g) {
+      if (userMarker.current) {
+        userMarker.current.remove();
+        userMarker.current = null;
+      }
+      lastGpsRef.current = null;
+      const acc = m.getSource("user-accuracy") as GeoJSONSource | undefined;
+      if (acc) acc.setData({ type: "FeatureCollection", features: [] });
+      return;
+    }
+    const heading = typeof g.heading === "number" && isFinite(g.heading) ? g.heading : null;
+    const prev = lastGpsRef.current;
+    // skip microscopic jitter to keep map calm
+    if (prev && Math.abs(prev.lon - g.lon) < 1e-7 && Math.abs(prev.lat - g.lat) < 1e-7
+        && prev.heading === heading) {
+      return;
+    }
+    lastGpsRef.current = { lon: g.lon, lat: g.lat, heading };
+
+    if (!userMarker.current) {
       const el = document.createElement("div");
       el.className = "pin-user";
-      el.innerHTML = '<div class="nav-halo"></div><div class="nav-puck"><div class="nav-arrow"></div></div>';
-      const heading = typeof g.heading === "number" && isFinite(g.heading) ? g.heading : 0;
-      const puck = el.querySelector(".nav-puck") as HTMLElement | null;
-      if (puck) puck.style.transform = `rotate(${heading}deg)`;
-      if (!userMarker.current) {
-        userMarker.current = new Marker({ element: el, anchor: "center" })
-          .setLngLat([g.lon, g.lat]).addTo(m);
-      } else {
-        userMarker.current.setLngLat([g.lon, g.lat]);
-        const existing = userMarker.current.getElement();
-        const ep = existing.querySelector(".nav-puck") as HTMLElement | null;
-        if (ep) ep.style.transform = `rotate(${heading}deg)`;
-      }
-      const acc = m.getSource("user-accuracy") as GeoJSONSource | undefined;
-      if (acc) {
-        acc.setData(g.accuracy > 0
-          ? circlePolygon(g.lon, g.lat, g.accuracy)
-          : { type: "FeatureCollection", features: [] });
-      }
-    } else if (userMarker.current) {
-      userMarker.current.remove();
-      userMarker.current = null;
+      el.innerHTML = `<div class="nav-puck-wrap">
+        <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
+          <circle cx="24" cy="24" r="20" fill="#0f0f0f"/>
+          <!-- curved-back navigation arrow -->
+          <path fill="#ffffff" d="
+            M24 13
+            C25.4 13 26.4 13.7 26.7 15
+            L29.2 24.2
+            C29.5 25.3 28.9 26.2 27.9 26.4
+            C27.5 26.5 27.1 26.4 26.7 26.2
+            L24.8 25.2
+            C24.3 24.9 23.7 24.9 23.2 25.2
+            L21.3 26.2
+            C20.3 26.7 19.1 26.3 18.8 25.2
+            L21.3 15
+            C21.6 13.7 22.6 13 24 13
+            Z"/>
+        </svg>
+      </div>`;
+      userMarker.current = new Marker({ element: el, anchor: "center" })
+        .setLngLat([g.lon, g.lat]).addTo(m);
+    } else {
+      userMarker.current.setLngLat([g.lon, g.lat]);
     }
-  }, [props.pois, props.route, props.selected, props.gps, props.showRoads, props.showCampus, props.sports, props.vegetation,
-      props.roads, props.buildings, props.paths, props.boundary, props.draftCoords, props.editMode, props.selectedPathCoords, props.view3d,
-      props.selectedCategories, props.basemapId]);
+    const wrap = userMarker.current.getElement().querySelector(".nav-puck-wrap") as HTMLElement | null;
+    if (wrap && heading !== null) {
+      wrap.style.transform = `rotate(${heading}deg)`;
+    }
+
+    const acc = m.getSource("user-accuracy") as GeoJSONSource | undefined;
+    if (acc) {
+      acc.setData(g.accuracy > 12
+        ? circlePolygon(g.lon, g.lat, g.accuracy)
+        : { type: "FeatureCollection", features: [] });
+    }
+  }, [props.gps.position?.lon, props.gps.position?.lat, props.gps.position?.heading, props.gps.position?.accuracy, props.gps.status]);
+
 
   // ---- basemap switching (full style swap so vector-canvas themes work)
   useEffect(() => {
