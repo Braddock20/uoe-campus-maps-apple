@@ -415,9 +415,12 @@ export default function App() {
             <b>Data status</b><br />
             The Hybrid basemap is traced straight from the satellite tiles it renders: buildings,
             roads, footpaths, vegetation and bare earth are vectorised from the Esri World Imagery
-            raster (campus at 0.30 m/px, the whole 8 km x 8 km square at 0.60 m/px). Streets,
+            raster (campus at 0.30 m/px, surrounding area at 0.60 m/px). The configured map extent is
+            a 2.3 km outer radius (4.6 km-wide envelope), with full detail to 2.0 km, centred on
+            0.577198 N, 35.305560 E. Streets,
             boundaries and point-of-interest tags come from OpenStreetMap (ODbL). Campus buildings
-            are not named in OpenStreetMap yet, so labels such as "Hostel" carry the OSM id.
+            do not all have verified names or surveyed entrance coordinates; names are not inferred
+            from building-footprint datasets. Some Gate C path geometry still needs field verification.
             Missing locations are collected through the "Add a missing place" workflow and published
             after verification.
           </div>

@@ -17,10 +17,12 @@ main campus and a granted geolocation permission, then checks:
 
 Usage:  python3 scripts/e2e_browser_test.py [base_url]
 """
-import asyncio, sys
+import asyncio, os, sys
 from playwright.async_api import async_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8099"
+SCREENSHOT_DIR = "/tmp/uoe-map-e2e"
+os.makedirs(SCREENSHOT_DIR, exist_ok=True)
 LAT, LON = 0.574191, 35.306707
 results = []
 
@@ -42,7 +44,7 @@ async def main():
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: errors.append("PAGEERROR " + str(e)))
         tile_reqs = []
-        page.on("request", lambda r: tile_reqs.append(r.url) if ("/tile" in r.url or "cyclosm" in r.url or "openstreetmap" in r.url) else None)
+        page.on("request", lambda r: tile_reqs.append(r.url) if ("/tile" in r.url or "arcgisonline" in r.url or "openstreetmap" in r.url) else None)
 
         try:
             await page.goto(BASE, wait_until="domcontentloaded", timeout=60000)
@@ -58,7 +60,7 @@ async def main():
               try { poiFeatures = m.querySourceFeatures("pois").length; } catch(e) {}
               try { const s = m.getSource("basemap"); tiles = s && s._tiles ? Object.keys(s._tiles).length : -1; } catch(e) {}
               return {
-                loaded: m.loaded(), zoom: Math.round(m.getZoom()*10)/10,
+                loaded: m.getZoom() > 0 && m.getStyle().layers.length > 0, zoom: Math.round(m.getZoom()*10)/10,
                 center: [m.getCenter().lng, m.getCenter().lat],
                 poiFeatures, tiles,
                 layers: g("poi-icons"), boundary: g("campus-boundary-fill"),
@@ -70,13 +72,33 @@ async def main():
             if info:
                 check("map loaded", info["loaded"])
                 check("POI features loaded", info["poiFeatures"] > 0, info["poiFeatures"])
-                check("raster tile requests made", len(tile_reqs) > 0, len(tile_reqs))
+                check("primary vector canvas is active", await page.evaluate("() => window.__uoeMap.getStyle().name === 'UoE Apple'"))
                 check("campus layers present", info["boundary"] and info["buildings"] and info["paths"], info)
                 check("POI icon layer present", info["layers"])
                 check("road network layer present", info["roads"])
                 check("neighbourhood labels present", info["areas"])
                 check("default view is wide", info["zoom"] < 16, info["zoom"])
                 check("default centre is the campus", abs(info["center"][0] - 35.306707) < 0.06, info["center"])
+
+            gate_data = await page.evaluate("""async () => {
+              const [pr, br] = await Promise.all([
+                fetch('/data/pois.json'), fetch('/data/campus-buildings.geojson')
+              ]);
+              const [pois, buildings] = await Promise.all([pr.json(), br.json()]);
+              const poi = pois.pois.find(p => p.id === 'gate-c');
+              const footprint = buildings.features.find(f => f.properties?.id === 'b25637');
+              return {
+                poi: poi ? {name: poi.name, verified: poi.verified} : null,
+                footprint: footprint ? {
+                  geometry: footprint.geometry?.type,
+                  name: footprint.properties?.name,
+                  label: footprint.properties?.label
+                } : null
+              };
+            }""")
+            check("Gate C POI remains present but unverified", bool(gate_data["poi"]) and gate_data["poi"]["verified"] is False, gate_data["poi"])
+            fp = gate_data["footprint"]
+            check("Gate C footprint retained without unsupported name", bool(fp) and fp["geometry"] == "Polygon" and not fp["name"] and not fp["label"], fp)
 
             rendered = await page.evaluate("""() => {
               const m = window.__uoeMap; if (!m) return -1;
@@ -128,21 +150,27 @@ async def main():
             cat = await page.query_selector_all('[data-testid="category-results"] .result')
             check("category chip filters the map", True, len(cat))
 
-            # ---- basemap switch
-            await page.select_option('[data-testid="basemap-select"]', "cyclosm")
-            await page.wait_for_timeout(4000)
-            check("basemap switch keeps the map alive", await page.evaluate("() => !!window.__uoeMap && window.__uoeMap.getZoom() > 0"))
-            check("cyclosm tiles requested", any("cyclosm" in u for u in tile_reqs), len([u for u in tile_reqs if "cyclosm" in u]))
-
-            await page.screenshot(path="/workspace/work/shot-desktop.png")
-            await page.evaluate("() => window.__uoeMap.flyTo({center:[35.306707,0.574191], zoom:17.5})")
-            await page.wait_for_timeout(4000)
-            await page.screenshot(path="/workspace/work/shot-campus.png")
-            await page.evaluate("() => window.__uoeMap.flyTo({center:[35.306707,0.574191], zoom:13.5})")
+            # ---- basemap styles currently shipped by this project
+            await page.select_option('[data-testid="basemap-select"]', "satellite")
             await page.wait_for_timeout(2500)
-            await page.set_viewport_size({"width": 414, "height": 896})
+            check("Satellite style keeps the map alive", await page.evaluate("() => !!window.__uoeMap && window.__uoeMap.getZoom() > 0"))
+            check("Esri satellite tiles requested", any("arcgisonline.com" in u for u in tile_reqs), len([u for u in tile_reqs if "arcgisonline.com" in u]))
+            await page.select_option('[data-testid="basemap-select"]', "hybrid")
+            await page.wait_for_timeout(1500)
+            check("Hybrid style keeps campus layers", await page.evaluate("() => !!window.__uoeMap && !!window.__uoeMap.getLayer('campus-path-lines')"))
+            await page.select_option('[data-testid="basemap-select"]', "uoe-apple")
+            await page.wait_for_timeout(1500)
+            check("UoE Apple style restores", await page.evaluate("() => !!window.__uoeMap && !!window.__uoeMap.getLayer('campus-building-labels')"))
+
+            await page.screenshot(path=os.path.join(SCREENSHOT_DIR, "shot-desktop.png"))
+            await page.evaluate("() => window.__uoeMap.flyTo({center:[35.306707,0.574191], zoom:17.5})")
+            await page.wait_for_timeout(2500)
+            await page.screenshot(path=os.path.join(SCREENSHOT_DIR, "shot-campus.png"))
+            await page.evaluate("() => window.__uoeMap.flyTo({center:[35.306707,0.574191], zoom:13.5})")
             await page.wait_for_timeout(2000)
-            await page.screenshot(path="/workspace/work/shot-mobile.png")
+            await page.set_viewport_size({"width": 414, "height": 896})
+            await page.wait_for_timeout(1500)
+            await page.screenshot(path=os.path.join(SCREENSHOT_DIR, "shot-mobile.png"))
 
             check("no console errors", len(errors) == 0, errors[:4])
         finally:

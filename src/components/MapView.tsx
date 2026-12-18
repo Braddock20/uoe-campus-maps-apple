@@ -407,7 +407,10 @@ export default function MapView(props: MapViewProps) {
         m.addLayer({
           id: "campus-building-labels", type: "symbol", source: "campus-buildings",
           minzoom: 15,
-          filter: ["all", ["==", ["get", "campus"], 1], ["!=", ["get", "name"], ""]],
+          // A named POI is the authoritative label anchor when the same name
+          // also appears on an approximate or duplicate building footprint.
+          filter: ["all", ["==", ["get", "campus"], 1], ["!=", ["get", "name"], ""],
+            ["!", ["in", ["get", "name"], ["literal", p.pois.map(x => x.name).filter(Boolean)]]]],
           layout: {
             "text-field": ["coalesce", ["get", "name"], ["get", "label"]],
             "text-font": ["Noto Sans Regular"],
@@ -450,6 +453,7 @@ export default function MapView(props: MapViewProps) {
         m.addLayer({
           id: "verified-labels", type: "symbol", source: "campus-verified",
           minzoom: 14.5,
+          filter: ["!", ["in", ["get", "name"], ["literal", p.pois.map(x => x.name).filter(Boolean)]]],
           layout: {
             "text-field": ["get", "name"],
             "text-font": ["Noto Sans Bold"],
@@ -527,6 +531,9 @@ export default function MapView(props: MapViewProps) {
           paint: { "line-color": "#1a73e8", "line-width": 5.5, "line-opacity": 0.95 }
         });
       }
+      // Facility names should sit at their curated point coordinates, not be
+      // displaced or duplicated by candidate building-footprint labels.
+      if (m.getLayer("poi-labels")) m.moveLayer("poi-labels");
       applyRaw();
     };
 

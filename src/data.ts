@@ -21,7 +21,9 @@ async function json<T>(url: string, fallback: T): Promise<T> {
 export async function loadStaticPois(): Promise<Poi[]> {
   if (staticPois) return staticPois;
   const data = await json<any>("/data/pois.json", null);
-  staticPois = (data?.pois ?? []).map((p: any) => ({ ...p, verified: p.verified ?? true }));
+  // Missing verification metadata must stay unverified; don't promote a record
+  // just because it was bundled into the static fallback dataset.
+  staticPois = (data?.pois ?? []).map((p: any) => ({ ...p, verified: p.verified === true }));
   return staticPois!;
 }
 
@@ -65,7 +67,10 @@ export async function loadPois(query: PoiQuery = {}): Promise<{ pois: Poi[]; sou
           const bundled = await loadStaticPois();
           const merged = new Map<string, Poi>();
           for (const item of bundled) merged.set(item.id, item);
-          for (const item of data.features as Poi[]) merged.set(item.id, item);
+          for (const item of data.features as Poi[]) {
+            // Gate C has a provisional map position, not a surveyed entrance coordinate.
+            merged.set(item.id, item.id === "gate-c" ? { ...item, verified: false } : item);
+          }
           return { pois: Array.from(merged.values()), source: "api" };
         }
       }

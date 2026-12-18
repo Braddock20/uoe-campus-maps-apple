@@ -1,22 +1,23 @@
 # UoE Campus Maps
 
-An interactive, Google-Maps-style map for the **University of Eldoret** and the
-town around it. The university is the focus, but the map covers an **8 km x 8 km
-area** centred on the main campus at Chepkoilel - neighbourhoods, student
-accommodation, food, clinics, shops, banks, transport stops and the campus
-itself - and it zooms from that wide view down to individual campus buildings
-and footpaths.
+ An interactive, Apple Maps-style map for the **University of Eldoret** and the
+town around it. Its configured outer coverage is a **2.3 km radius** around
+`0.577198 N, 35.305560 E` (the clinic/dispensary anchor), with a **2.0 km
+full-detail radius** and a 4.6 km-wide rectangular camera envelope. The app
+zooms from that wide view down to mapped buildings and footpaths. The underlying
+harvest can extend beyond the visible camera extent; that does not enlarge the
+map's configured coverage.
 
 | | |
 |---|---|
-| **App** | https://uoe-campus-maps.pages.dev |
+| **App** | https://uoe-campus-maps-apple.pages.dev |
 | **API** | https://uoe-campus-api.talesapi.workers.dev |
-| **Repository** | https://github.com/Braddock20/uoe-campus-maps |
+| **Repository** | https://github.com/Braddock20/uoe-campus-maps-apple |
 | **Stack** | React 19 + MapLibre GL JS 5 + TypeScript + Vite, Cloudflare Pages, Cloudflare Worker, Cloudflare D1 |
 
 ## What it does
 
-- **Google-style map** - floating search bar, category chips, place cards,
+- **Apple-style map** - floating search bar, category chips, place cards,
   blue accuracy circle, turn-by-turn routes, and a bottom sheet on mobile.
 - **Three zoom levels of detail** - neighbourhoods, settlements and major roads
   when zoomed out; individual roads, accommodation, shops and services at
@@ -64,7 +65,7 @@ seconds indoors or from a cold start - so the button looked broken.
 
 | Layer | Source | Status |
 |---|---|---|
-| Roads, buildings, footpaths, boundaries, POIs | OpenStreetMap (ODbL) | Real geometry, harvested from the official OSM API for the 8 km box |
+| Roads, buildings, footpaths, boundaries, POIs | OpenStreetMap (ODbL), plus separately attributed open footprint layers | Map view is bounded by the configured 2.3 km outer radius; see the coverage audit |
 | Neighbourhood labels | OpenStreetMap | Chepkoilel, Kimumu, Hawaii, Califonia, Marura, Kiplombe, Soy |
 | Official Schools and Departments | uoeld.ac.ke | 8 Schools + 31 Departments, **authoritative names, no published positions** |
 | Basemap tiles | OpenStreetMap / CyclOSM / OpenTopoMap | Free, no key, no account |
@@ -72,12 +73,13 @@ seconds indoors or from a cold start - so the button looked broken.
 | Walking / cycling / driving routes | Valhalla, fallback OSRM | Public community servers, no SLA |
 | Location database | Cloudflare D1 via the Worker API | 37 POIs + 39 official units, plus community submissions |
 
-**The honest limitation:** OpenStreetMap has very little of Eldoret mapped. In
-the 8 km box there are 80 building footprints, 909 road ways, 48 footways and
-37 points of interest - and **not one campus building is named in OSM**, with
-**zero entrance nodes**. The 17 campus buildings therefore carry descriptive
-labels ("Campus building", "Hostel", "Health centre") plus their OSM id. Those
-are labels for the survey, not claims about the real names.
+**The honest limitation:** OpenStreetMap does not provide verified names or
+entrance coordinates for every individual campus building. Footprint names
+must not be inferred from building-detection datasets. Candidate facility
+labels are shown at curated point locations where available; names and exact
+positions still require an official plan or on-site survey. The map extent,
+source counts, and unresolved Gate C path validation are recorded in
+`docs/MAP-DATA-AUDIT-2026-12-18.md`.
 
 The highest-leverage fix is upstream: naming buildings and adding entrance
 nodes **in OpenStreetMap** improves this app and every other map. The harvest
@@ -103,7 +105,7 @@ into real geometry:
 | Bare earth | ploughed fields, yards, car parks | `public/data/traced/bare.geojson` |
 | Water | water bodies | `public/data/traced/water.geojson` |
 
-The main campus is traced at **z19 (0.30 m/px)** and the whole 8 km square at
+The main campus is traced at **z19 (0.30 m/px)** and surrounding town data at
 **z18 (0.60 m/px)**; the detailed campus tracing wins where they overlap.
 Only numpy + OpenCV are needed - no GDAL, no scikit-image, no shapely.
 

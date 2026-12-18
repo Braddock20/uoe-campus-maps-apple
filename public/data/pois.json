@@ -44,7 +44,7 @@
       "lon": 35.3075,
       "campus": 1,
       "source": "aerial-satellite-2026-12",
-      "verified": true,
+      "verified": false,
       "zone": "inner",
       "dist_m": 628.5
     },
