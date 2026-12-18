@@ -603,30 +603,29 @@ export default function MapView(props: MapViewProps) {
 
       if (!m.getSource("active-route")) {
         m.addSource("active-route", { type: "geojson", data: { type: "FeatureCollection", features: [] }, lineMetrics: true });
+        // Sample design: orange stem at user, solid dark thread all the way into the orange pin
         m.addLayer({
           id: "active-route-casing", type: "line", source: "active-route",
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
-            "line-color": "#ffffff",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 9, 16, 13, 18, 17],
-            "line-opacity": 0.92
+            "line-color": "rgba(255,255,255,0.75)",
+            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 8, 16, 11, 18, 14],
+            "line-opacity": 0.7
           }
         });
         m.addLayer({
           id: "active-route-line", type: "line", source: "active-route",
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
-            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 4.5, 16, 7, 18, 9.5],
+            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 4, 16, 6.5, 18, 8.5],
             "line-opacity": 1,
-            // Smooth orange → charcoal fade at the start (near you), solid to destination
             "line-gradient": [
               "interpolate", ["linear"], ["line-progress"],
-              0.0, "#ff6b35",
-              0.025, "#ff6b35",
-              0.06, "#c44a2a",
-              0.11, "#2a2a2c",
-              0.16, "#1c1c1e",
-              1.0, "#1c1c1e"
+              0.00, "#ff6b35",
+              0.02, "#ff6b35",
+              0.05, "#3a3a3c",
+              0.08, "#1c1c1e",
+              1.00, "#1c1c1e"
             ]
           }
         });
@@ -882,36 +881,49 @@ export default function MapView(props: MapViewProps) {
     }
   }, [props.route]);
 
-  // ---- destination pin
+  // ---- destination pin (fixed geographic position — does not drift on zoom/rotate)
+  const destLon = props.selected?.lon ?? null;
+  const destLat = props.selected?.lat ?? null;
   useEffect(() => {
     const m = mapRef.current;
     if (!m || !readyRef.current) return;
-    if (props.selected) {
-      if (!selectedMarker.current) {
-        const el = document.createElement("div");
-        el.className = "pin-selected";
-        el.innerHTML = `<svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
-          <defs>
-            <radialGradient id="destGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#ff6b35" stop-opacity="0.55"/>
-              <stop offset="70%" stop-color="#ff6b35" stop-opacity="0.12"/>
-              <stop offset="100%" stop-color="#ff6b35" stop-opacity="0"/>
-            </radialGradient>
-          </defs>
-          <circle cx="16" cy="16" r="15" fill="url(#destGlow)"/>
-          <circle cx="16" cy="16" r="9" fill="#ff6b35"/>
-          <circle cx="16" cy="16" r="3.6" fill="#ffffff"/>
-        </svg>`;
-        selectedMarker.current = new Marker({ element: el, anchor: "center" })
-          .setLngLat([props.selected.lon, props.selected.lat]).addTo(m);
-      } else {
-        selectedMarker.current.setLngLat([props.selected.lon, props.selected.lat]);
+
+    if (destLon === null || destLat === null) {
+      if (selectedMarker.current) {
+        selectedMarker.current.remove();
+        selectedMarker.current = null;
       }
-    } else if (selectedMarker.current) {
-      selectedMarker.current.remove();
-      selectedMarker.current = null;
+      return;
     }
-  }, [props.selected]);
+
+    if (!selectedMarker.current) {
+      const el = document.createElement("div");
+      el.className = "pin-selected";
+      el.innerHTML = `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+        <defs>
+          <radialGradient id="destGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ff6b35" stop-opacity="0.5"/>
+            <stop offset="65%" stop-color="#ff6b35" stop-opacity="0.15"/>
+            <stop offset="100%" stop-color="#ff6b35" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <circle cx="20" cy="20" r="18" fill="url(#destGlow)"/>
+        <circle cx="20" cy="20" r="10" fill="#ff6b35"/>
+        <circle cx="20" cy="20" r="4" fill="#ffffff"/>
+      </svg>`;
+      selectedMarker.current = new Marker({
+        element: el,
+        anchor: "center",
+        pitchAlignment: "map",
+        rotationAlignment: "map",
+      }).setLngLat([destLon, destLat]).addTo(m);
+    } else {
+      const ll = selectedMarker.current.getLngLat();
+      if (Math.abs(ll.lng - destLon) > 1e-9 || Math.abs(ll.lat - destLat) > 1e-9) {
+        selectedMarker.current.setLngLat([destLon, destLat]);
+      }
+    }
+  }, [destLon, destLat]);
 
   // ---- user nav puck (GPS only — cheap)
   const lastGpsRef = useRef<{ lon: number; lat: number; heading: number | null } | null>(null);
@@ -960,7 +972,7 @@ export default function MapView(props: MapViewProps) {
             Z"/>
         </svg>
       </div>`;
-      userMarker.current = new Marker({ element: el, anchor: "center" })
+      userMarker.current = new Marker({ element: el, anchor: "center", pitchAlignment: "map", rotationAlignment: "viewport" })
         .setLngLat([g.lon, g.lat]).addTo(m);
     } else {
       userMarker.current.setLngLat([g.lon, g.lat]);

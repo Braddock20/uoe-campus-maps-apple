@@ -66,6 +66,7 @@ export default function App() {
   const [pickMode, setPickMode] = useState(false);
 
   const mapRef = useRef<any>(null);
+  const frozenDestRef = useRef<{ lon: number; lat: number } | null>(null);
   const mapGet = () => mapRef.current || (typeof window !== "undefined" ? (window as any).__uoeMap : null);
   const gpsCtl = useRef<GpsController | null>(null);
   const viewCenter = useRef<[number, number]>(COVERAGE_CENTER);
@@ -175,6 +176,7 @@ export default function App() {
       campus: false
     } as Poi));
     setDestination(h.name);
+    if (h.lat !== null && h.lon !== null) frozenDestRef.current = { lon: h.lon, lat: h.lat };
     mapGet()?.flyTo({ center: [h.lon!, h.lat!], zoom: Math.max(mapRef.current.getZoom(), 17), essential: true });
     setSheetOpen(true);
   }, [pois]);
@@ -205,12 +207,15 @@ export default function App() {
     setBusy(true);
     setStatus("Calculating a route…");
     try {
-      const r = await fetchRoute(from, [dest.lon, dest.lat], costing);
+      const end: [number, number] = frozenDestRef.current
+        ? [frozenDestRef.current.lon, frozenDestRef.current.lat]
+        : [dest.lon, dest.lat];
+      const r = await fetchRoute(from, end, costing);
       // Snap endpoints so the thread meets the puck and destination pin with no gap
       const geom = r.geometry?.length ? [...r.geometry] : [];
       if (geom.length) {
         geom[0] = [from[0], from[1]];
-        geom[geom.length - 1] = [dest.lon, dest.lat];
+        geom[geom.length - 1] = [end[0], end[1]];
       }
       const snapped = { ...r, geometry: geom };
       setRoute(snapped);

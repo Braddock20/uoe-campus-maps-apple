@@ -1,12 +1,11 @@
 /**
- * Client-side walking router over the campus path + road network.
- * Prefers real footpaths; falls back to a shortest geometric path when needed.
+ * Pedestrian router over mapped campus FOOTPATHS only.
+ * Does not cut through buildings, fences, or open fields.
  */
 import type { Route, RouteStep } from "./types";
 
 type Pt = [number, number]; // [lon, lat]
 
-// Wide enough to cover UoE Chepkoilel main campus + immediate surroundings
 const CAMPUS_BBOX = { minLon: 35.295, maxLon: 35.320, minLat: 0.565, maxLat: 0.590 };
 
 export function nearCampus(lon: number, lat: number): boolean {
@@ -25,28 +24,18 @@ function haversine_m(a: Pt, b: Pt): number {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-interface Node {
-  id: number;
-  lon: number;
-  lat: number;
-}
-
-interface Edge {
-  to: number;
-  weight: number;
-  name: string;
-}
+interface Node { id: number; lon: number; lat: number; }
+interface Edge { to: number; weight: number; name: string; }
 
 let graphBuilt = false;
 let nodes: Node[] = [];
 let adj: Edge[][] = [];
-const SNAP_M = 90;
 
 function key(lon: number, lat: number): string {
   return `${lon.toFixed(5)},${lat.toFixed(5)}`;
 }
 
-/** Build graph from GeoJSON LineStrings (paths and optionally roads). */
+/** Build graph from footpath LineStrings (+ optional roads only if paths empty). */
 export function buildCampusGraph(pathsGeojson: any, roadsGeojson?: any): void {
   nodes = [];
   adj = [];
@@ -66,8 +55,7 @@ export function buildCampusGraph(pathsGeojson: any, roadsGeojson?: any): void {
 
   function addLineString(coords: Pt[], name: string, factor = 1) {
     for (let i = 0; i < coords.length - 1; i++) {
-      const a = coords[i];
-      const b = coords[i + 1];
+      const a = coords[i], b = coords[i + 1];
       const na = ensureNode(a[0], a[1]);
       const nb = ensureNode(b[0], b[1]);
       const w = haversine_m(a, b) * factor;
@@ -77,24 +65,28 @@ export function buildCampusGraph(pathsGeojson: any, roadsGeojson?: any): void {
     }
   }
 
-  for (const ft of pathsGeojson?.features ?? []) {
+  const pathFeats = pathsGeojson?.features ?? [];
+  for (const ft of pathFeats) {
     if (ft.geometry?.type !== "LineString") continue;
     addLineString(ft.geometry.coordinates, ft.properties?.name || "path", 1);
   }
-  // Roads as slightly costlier walking edges so paths are preferred when available
-  for (const ft of roadsGeojson?.features ?? []) {
-    if (ft.geometry?.type !== "LineString") continue;
-    addLineString(ft.geometry.coordinates, ft.properties?.name || "road", 1.15);
+
+  // Roads only if we have almost no footpaths
+  if (pathFeats.length < 3) {
+    for (const ft of roadsGeojson?.features ?? []) {
+      if (ft.geometry?.type !== "LineString") continue;
+      addLineString(ft.geometry.coordinates, ft.properties?.name || "road", 1.25);
+    }
   }
 
-  // Link nearby nodes so disconnected path fragments still connect
-  const LINK_M = 28;
+  // Connect nearby path endpoints so fragment gaps (crossings) are walkable
+  const LINK_M = 60;
   for (let i = 0; i < nodes.length; i++) {
     for (let j = i + 1; j < nodes.length; j++) {
       const d = haversine_m([nodes[i].lon, nodes[i].lat], [nodes[j].lon, nodes[j].lat]);
       if (d > 0.5 && d < LINK_M) {
-        adj[i].push({ to: j, weight: d * 1.05, name: "link" });
-        adj[j].push({ to: i, weight: d * 1.05, name: "link" });
+        adj[i].push({ to: j, weight: d * 1.08, name: "crossing" });
+        adj[j].push({ to: i, weight: d * 1.08, name: "crossing" });
       }
     }
   }
@@ -102,78 +94,27 @@ export function buildCampusGraph(pathsGeojson: any, roadsGeojson?: any): void {
   graphBuilt = nodes.length > 2;
 }
 
-function nearestNode(lon: number, lat: number): number | null {
-  let best = -1;
-  let bestD = Infinity;
+function nearestNode(lon: number, lat: number, maxM = 160): number | null {
+  let best = -1, bestD = Infinity;
   for (const n of nodes) {
     const d = haversine_m([lon, lat], [n.lon, n.lat]);
-    if (d < bestD) {
-      bestD = d;
-      best = n.id;
-    }
+    if (d < bestD) { bestD = d; best = n.id; }
   }
-  if (best < 0 || bestD > SNAP_M) return null;
-  return best;
+  return best >= 0 && bestD <= maxM ? best : null;
 }
 
-/** A* shortest path. Always returns geometry that starts at `from` and ends at `to`. */
-export function campusWalk(from: Pt, to: Pt): Route | null {
-  if (!graphBuilt) return null;
-  if (!nearCampus(from[0], from[1]) || !nearCampus(to[0], to[1])) return null;
-
-  const start = nearestNode(from[0], from[1]);
-  const goal = nearestNode(to[0], to[1]);
-
-  // Straight-line fallback when graph cannot snap (still joins the two points)
-  if (start === null || goal === null) {
-    const d = haversine_m(from, to);
-    return {
-      geometry: [from, to],
-      steps: [{
-        instruction: "Walk to destination",
-        street: "",
-        distance_m: Math.round(d),
-        time_s: Math.round(d / 1.35),
-        maneuver_type: 0,
-        lon: to[0],
-        lat: to[1],
-      }],
-      distance_m: Math.round(d),
-      duration_s: Math.round(d / 1.35),
-      costing: "pedestrian",
-      source: "Direct walk",
-    };
-  }
-
-  if (start === goal) {
-    const d = haversine_m(from, to);
-    return {
-      geometry: [from, to],
-      steps: [{
-        instruction: "Walk to destination",
-        street: "",
-        distance_m: Math.round(d),
-        time_s: Math.round(d / 1.35),
-        maneuver_type: 0,
-        lon: to[0],
-        lat: to[1],
-      }],
-      distance_m: Math.round(d),
-      duration_s: Math.round(d / 1.35),
-      costing: "pedestrian",
-      source: "Campus paths",
-    };
-  }
-
+function astar(start: number, goal: number): number[] | null {
+  if (start === goal) return [start];
   const N = nodes.length;
   const gScore = new Float64Array(N).fill(Infinity);
   const fScore = new Float64Array(N).fill(Infinity);
   const came = new Int32Array(N).fill(-1);
   const closed = new Uint8Array(N);
   gScore[start] = 0;
-  fScore[start] = haversine_m([nodes[start].lon, nodes[start].lat], [nodes[goal].lon, nodes[goal].lat]);
-
-  // Binary-ish open set via array (campus graph is small)
+  fScore[start] = haversine_m(
+    [nodes[start].lon, nodes[start].lat],
+    [nodes[goal].lon, nodes[goal].lat]
+  );
   const open: number[] = [start];
 
   while (open.length) {
@@ -183,7 +124,17 @@ export function campusWalk(from: Pt, to: Pt): Route | null {
     open[bi] = open[open.length - 1];
     open.pop();
     if (closed[current]) continue;
-    if (current === goal) break;
+    if (current === goal) {
+      const chain: number[] = [];
+      let c = goal;
+      while (c !== -1) {
+        chain.push(c);
+        if (c === start) break;
+        c = came[c];
+      }
+      chain.reverse();
+      return chain;
+    }
     closed[current] = 1;
     for (const e of adj[current]) {
       if (closed[e.to]) continue;
@@ -197,53 +148,42 @@ export function campusWalk(from: Pt, to: Pt): Route | null {
       open.push(e.to);
     }
   }
+  return null;
+}
 
-  if (came[goal] < 0 && start !== goal) {
-    // Graph path failed — shortest is still the direct segment
-    const d = haversine_m(from, to);
-    return {
-      geometry: [from, to],
-      steps: [{
-        instruction: "Walk to destination",
-        street: "",
-        distance_m: Math.round(d),
-        time_s: Math.round(d / 1.35),
-        maneuver_type: 0,
-        lon: to[0],
-        lat: to[1],
-      }],
-      distance_m: Math.round(d),
-      duration_s: Math.round(d / 1.35),
-      costing: "pedestrian",
-      source: "Direct walk",
-    };
-  }
+/**
+ * Walk only on mapped footpaths.
+ * Geometry always starts at `from` and ends at `to` (access legs to nearest path).
+ */
+export function campusWalk(from: Pt, to: Pt): Route | null {
+  if (!graphBuilt || nodes.length < 2) return null;
+  if (!nearCampus(from[0], from[1]) || !nearCampus(to[0], to[1])) return null;
 
-  const chain: number[] = [];
-  let cur = goal;
-  while (cur !== -1) {
-    chain.push(cur);
-    if (cur === start) break;
-    cur = came[cur];
-  }
-  chain.reverse();
+  const start = nearestNode(from[0], from[1], 160);
+  const goal = nearestNode(to[0], to[1], 160);
+  if (start === null || goal === null) return null;
 
+  const chain = astar(start, goal);
+  if (!chain) return null;
+
+  // from → along paths → to  (access legs are short walks onto the path network)
   const geometry: Pt[] = [from];
   for (const id of chain) geometry.push([nodes[id].lon, nodes[id].lat]);
   geometry.push(to);
 
-  // Deduplicate consecutive duplicates
   const cleaned: Pt[] = [];
   for (const p of geometry) {
     const last = cleaned[cleaned.length - 1];
-    if (!last || last[0] !== p[0] || last[1] !== p[1]) cleaned.push(p);
+    if (!last || Math.abs(last[0] - p[0]) > 1e-8 || Math.abs(last[1] - p[1]) > 1e-8) {
+      cleaned.push(p);
+    }
   }
 
   let dist = 0;
   for (let i = 0; i < cleaned.length - 1; i++) dist += haversine_m(cleaned[i], cleaned[i + 1]);
 
   const steps: RouteStep[] = [{
-    instruction: "Follow the campus path to your destination",
+    instruction: "Follow the footpath to your destination",
     street: "",
     distance_m: Math.round(dist),
     time_s: Math.round(dist / 1.35),
@@ -258,6 +198,6 @@ export function campusWalk(from: Pt, to: Pt): Route | null {
     distance_m: Math.round(dist),
     duration_s: Math.round(dist / 1.35),
     costing: "pedestrian",
-    source: "Campus shortest path",
+    source: "Campus footpaths",
   };
 }
