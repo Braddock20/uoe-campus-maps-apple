@@ -606,17 +606,20 @@ export default function MapView(props: MapViewProps) {
         m.addLayer({
           id: "active-route-casing", type: "line", source: "active-route",
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.85 }
-        });
-        m.addLayer({
-          id: "active-route-case", type: "line", source: "active-route",
-          layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.85 }
+          paint: {
+            "line-color": "#ffffff",
+            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 8, 16, 12, 18, 16],
+            "line-opacity": 0.9
+          }
         });
         m.addLayer({
           id: "active-route-line", type: "line", source: "active-route",
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": "#2b2b2b", "line-width": 5.5, "line-opacity": 0.95 }
+          paint: {
+            "line-color": "#1c1c1e",
+            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 4, 16, 6.5, 18, 9],
+            "line-opacity": 0.96
+          }
         });
       }
       // Facility names should sit at their curated point coordinates, not be
@@ -789,12 +792,16 @@ export default function MapView(props: MapViewProps) {
       }
     }
 
-    // route
+    // route thread (user → destination)
     const rs = m.getSource("active-route") as GeoJSONSource | undefined;
     if (rs) {
       rs.setData(p.route
         ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: p.route.geometry } }
         : { type: "FeatureCollection", features: [] });
+      // keep the thread above buildings/paths
+      for (const id of ["active-route-casing", "active-route-line"]) {
+        if (m.getLayer(id)) m.moveLayer(id);
+      }
     }
 
 

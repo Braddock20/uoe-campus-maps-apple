@@ -66,6 +66,7 @@ export default function App() {
   const [pickMode, setPickMode] = useState(false);
 
   const mapRef = useRef<any>(null);
+  const mapGet = () => mapRef.current || (typeof window !== "undefined" ? (window as any).__uoeMap : null);
   const gpsCtl = useRef<GpsController | null>(null);
   const viewCenter = useRef<[number, number]>(COVERAGE_CENTER);
   const readyRef = useRef(false);
@@ -174,7 +175,7 @@ export default function App() {
       campus: false
     } as Poi));
     setDestination(h.name);
-    mapRef.current?.flyTo({ center: [h.lon!, h.lat!], zoom: Math.max(mapRef.current.getZoom(), 17), essential: true });
+    mapGet()?.flyTo({ center: [h.lon!, h.lat!], zoom: Math.max(mapRef.current.getZoom(), 17), essential: true });
     setSheetOpen(true);
   }, [pois]);
 
@@ -207,7 +208,7 @@ export default function App() {
       const r = await fetchRoute(from, [dest.lon, dest.lat], costing);
       setRoute(r);
       const b = r.geometry.reduce((acc: any, c: any) => acc.extend(c), new maplibregl.LngLatBounds(r.geometry[0] as [number, number], r.geometry[0] as [number, number]));
-      mapRef.current?.fitBounds(b, { padding: { top: 90, bottom: 120, left: 60, right: 60 } });
+      mapGet()?.fitBounds(b, { padding: { top: 90, bottom: 120, left: 60, right: 60 } });
       setStatus("Route ready: " + formatDistance(r.distance_m) + ", about " + formatDuration(r.duration_s));
     } catch (e: any) {
       setStatus("Could not calculate a route: " + (e?.message ?? "routing service unavailable"));
@@ -216,10 +217,24 @@ export default function App() {
     }
   }, [selectedPoi, selectedHit, gps.position, manualStart, costing]);
 
+  // Auto-draw the navigation thread when a place is selected and we know where you are
+  useEffect(() => {
+    const dest = selectedPoi || selectedHit;
+    if (!dest) return;
+    const hasStart = !!(gps.position || manualStart);
+    if (!hasStart) {
+      setStatus("Turn on location (☰ → My location) to see the route.");
+      return;
+    }
+    // slight debounce so rapid taps don't spam routers
+    const t = window.setTimeout(() => { void goDirections(); }, 280);
+    return () => window.clearTimeout(t);
+  }, [selectedPoi, selectedHit, gps.position, manualStart, costing, goDirections]);
+
   // ---------------------------------------------------------------- GPS
   const locateMe = useCallback(() => {
     if (gps.status === "active" && gps.position) {
-      mapRef.current?.flyTo({ center: [gps.position.lon, gps.position.lat], zoom: 17, essential: true });
+      mapGet()?.flyTo({ center: [gps.position.lon, gps.position.lat], zoom: 17, essential: true });
       return;
     }
     void gpsCtl.current?.start();
@@ -687,7 +702,7 @@ export default function App() {
             route={route}
             destination={destination}
             onClose={() => setRoute(null)}
-            onStepClick={(lon, lat) => mapRef.current?.flyTo({ center: [lon, lat], zoom: 18, essential: true })}
+            onStepClick={(lon, lat) => mapGet()?.flyTo({ center: [lon, lat], zoom: 18, essential: true })}
           />
 
           {categories.length > 0 && (
@@ -730,7 +745,7 @@ export default function App() {
               ⌖ <span>Set start point on the map</span>
             </button>
             <button className="tool" onClick={() => {
-              const c = mapRef.current?.getCenter();
+              const c = mapGet()?.getCenter();
               setAddPlace({ lat: c?.lat ?? 0.574191, lon: c?.lng ?? 35.306707, name: "" });
             }}>
               + <span>Add a missing place</span>
@@ -848,6 +863,29 @@ export default function App() {
             userPathCount={userPaths.features.length}
             status={editStatus}
           />
+          
+      {route && (selectedPoi || selectedHit) && (
+        <div className="route-thread-card">
+          <div className="route-thread-text">
+            <b>{destination || selectedPoi?.name || selectedHit?.name || "Destination"}</b>
+            <span>
+              {formatDistance(route.distance_m)}
+              {route.duration_s ? ` · ${formatDuration(route.duration_s)}` : ""}
+            </span>
+          </div>
+          <button type="button" className="route-thread-close" onClick={() => setRoute(null)} aria-label="Clear route">×</button>
+        </div>
+      )}
+      {(selectedPoi || selectedHit) && !route && !busy && (
+        <div className="route-thread-card">
+          <div className="route-thread-text">
+            <b>{selectedPoi?.name || selectedHit?.name}</b>
+            <span>{gps.position || manualStart ? "Getting route…" : "Enable location for route"}</span>
+          </div>
+          <button type="button" className="route-thread-go" onClick={() => void goDirections()}>Go</button>
+        </div>
+      )}
+
           <div className="map-hint">University of Eldoret main campus · Chepkoilel</div>
           {pickMode && <div className="pick-banner">Tap the map to set your starting point</div>}
         </div>
