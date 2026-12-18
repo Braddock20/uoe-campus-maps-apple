@@ -1,3 +1,4 @@
+import { roundCorners, routeGradient, lengthM } from "../routeShape";
 import { useEffect, useRef } from "react";
 import maplibregl, { Map, Marker, GeoJSONSource } from "maplibre-gl";
 import type { Area, GpsState, Poi, Route } from "../types";
@@ -75,6 +76,23 @@ function circlePolygon(lon: number, lat: number, radius: number): any {
     coords.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]);
   }
   return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [coords] } };
+}
+
+
+const EMPTY_FC = { type: "FeatureCollection", features: [] } as any;
+/** Draw the route thread exactly as designed: rounded corners, gradient scaled to the route length. */
+function applyRouteToMap(m: Map, route: { geometry: [number, number][] } | null) {
+  const rs = m.getSource("active-route") as GeoJSONSource | undefined;
+  if (!rs) return;
+  if (!route || !route.geometry || route.geometry.length < 2) { rs.setData(EMPTY_FC); return; }
+  const smooth = roundCorners(route.geometry as [number, number][], 5.5);
+  rs.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: smooth } } as any);
+  if (m.getLayer("active-route-line")) {
+    try { m.setPaintProperty("active-route-line", "line-gradient", routeGradient(lengthM(smooth))); } catch { /* ignore */ }
+  }
+  for (const id of ["active-route-casing", "active-route-line"]) {
+    if (m.getLayer(id)) try { m.moveLayer(id); } catch { /* ignore */ }
+  }
 }
 
 export default function MapView(props: MapViewProps) {
@@ -603,32 +621,28 @@ export default function MapView(props: MapViewProps) {
 
       if (!m.getSource("active-route")) {
         m.addSource("active-route", { type: "geojson", data: { type: "FeatureCollection", features: [] }, lineMetrics: true });
-        // Sample design: orange stem at user, solid dark thread all the way into the orange pin
+        // soft shadow under the thread (reference design has a gentle blur)
         m.addLayer({
           id: "active-route-casing", type: "line", source: "active-route",
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
-            "line-color": "rgba(255,255,255,0.75)",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 8, 16, 11, 18, 14],
-            "line-opacity": 0.7
+            "line-color": "rgba(20,20,25,0.30)",
+            "line-width": ["interpolate", ["linear"], ["zoom"], 11, 5, 14, 8, 17, 12.5, 19, 19],
+            "line-blur": 3.5,
+            "line-translate": [0, 2]
           }
         });
+        // the thread: orange stem at the puck → near-black → lighter, fading but never vanishing at the pin
         m.addLayer({
           id: "active-route-line", type: "line", source: "active-route",
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
-            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 4, 16, 6.5, 18, 8.5],
+            "line-width": ["interpolate", ["linear"], ["zoom"], 11, 3, 14, 5, 17, 8.5, 19, 14],
             "line-opacity": 1,
-            "line-gradient": [
-              "interpolate", ["linear"], ["line-progress"],
-              0.00, "#ff6b35",
-              0.02, "#ff6b35",
-              0.05, "#3a3a3c",
-              0.08, "#1c1c1e",
-              1.00, "#1c1c1e"
-            ]
+            "line-gradient": routeGradient(100) as any
           }
         });
+        applyRouteToMap(m, propsRef.current.route ?? null);
       }
       // Facility names should sit at their curated point coordinates, not be
       // displaced or duplicated by candidate building-footprint labels.
@@ -694,6 +708,16 @@ export default function MapView(props: MapViewProps) {
         p.onDrawClick?.(e.lngLat.lng, e.lngLat.lat);
         return;
       }
+      // Tapping a place icon selects that place; tapping anywhere else drops a pin right there.
+      if (map.getLayer("poi-icons")) {
+        const r = 14;
+        const hit = map.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers: ["poi-icons"] });
+        const f = hit?.[0];
+        if (f) {
+          const found = p.pois.find(x => x.id === f.properties?.id);
+          if (found) { p.onSelectPoi(found); return; }
+        }
+      }
       p.onMapClick(e.lngLat.lng, e.lngLat.lat);
     });
 
@@ -727,16 +751,6 @@ export default function MapView(props: MapViewProps) {
     });
 
 
-    map.on("click", "poi-icons", (e: any) => {
-      const mode = propsRef.current.editMode || "navigate";
-      if (mode !== "navigate") return;
-      e.preventDefault();
-      const f = e.features?.[0];
-      if (!f) return;
-      const p = propsRef.current;
-      const found = p.pois.find(x => x.id === f.properties?.id);
-      if (found) p.onSelectPoi(found);
-    });
     map.on("mouseenter", "poi-icons", () => { map.getCanvas().style.cursor = "pointer"; });
     map.on("mouseleave", "poi-icons", () => { map.getCanvas().style.cursor = ""; });
 
@@ -864,21 +878,10 @@ export default function MapView(props: MapViewProps) {
 
   
   // ---- route geometry only (does not rebuild other layers)
-  const lastRouteRef = useRef<string>("");
   useEffect(() => {
     const m = mapRef.current;
     if (!m || !readyRef.current) return;
-    const rs = m.getSource("active-route") as GeoJSONSource | undefined;
-    if (!rs) return;
-    const key = props.route ? JSON.stringify(props.route.geometry) : "";
-    if (key === lastRouteRef.current) return;
-    lastRouteRef.current = key;
-    rs.setData(props.route
-      ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: props.route.geometry } }
-      : { type: "FeatureCollection", features: [] });
-    for (const id of ["active-route-casing", "active-route-line"]) {
-      if (m.getLayer(id)) try { m.moveLayer(id); } catch { /* ignore */ }
-    }
+    applyRouteToMap(m, props.route ?? null);
   }, [props.route]);
 
   // ---- destination pin (fixed geographic position — does not drift on zoom/rotate)
@@ -899,17 +902,25 @@ export default function MapView(props: MapViewProps) {
     if (!selectedMarker.current) {
       const el = document.createElement("div");
       el.className = "pin-selected";
-      el.innerHTML = `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+      el.innerHTML = `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
         <defs>
-          <radialGradient id="destGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#ff6b35" stop-opacity="0.5"/>
-            <stop offset="65%" stop-color="#ff6b35" stop-opacity="0.15"/>
-            <stop offset="100%" stop-color="#ff6b35" stop-opacity="0"/>
+          <radialGradient id="destHalo" cx="50%" cy="50%" r="50%">
+            <stop offset="30%" stop-color="#ff7a52" stop-opacity="0"/>
+            <stop offset="46%" stop-color="#ff6b3d" stop-opacity="0.42"/>
+            <stop offset="66%" stop-color="#ff6b3d" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#ff6b3d" stop-opacity="0"/>
           </radialGradient>
+          <radialGradient id="destCore" cx="42%" cy="30%" r="80%">
+            <stop offset="0%" stop-color="#f98a63"/>
+            <stop offset="100%" stop-color="#e8603b"/>
+          </radialGradient>
+          <filter id="destShadow" x="-60%" y="-60%" width="220%" height="220%">
+            <feDropShadow dx="0" dy="1.5" stdDeviation="2.2" flood-color="#d9532c" flood-opacity="0.5"/>
+          </filter>
         </defs>
-        <circle cx="20" cy="20" r="18" fill="url(#destGlow)"/>
-        <circle cx="20" cy="20" r="10" fill="#ff6b35"/>
-        <circle cx="20" cy="20" r="4" fill="#ffffff"/>
+        <circle cx="32" cy="32" r="30" fill="url(#destHalo)"/>
+        <circle cx="32" cy="32" r="12.5" fill="url(#destCore)" filter="url(#destShadow)"/>
+        <circle cx="32" cy="32" r="4.8" fill="#ffffff"/>
       </svg>`;
       selectedMarker.current = new Marker({
         element: el,
@@ -924,6 +935,29 @@ export default function MapView(props: MapViewProps) {
       }
     }
   }, [destLon, destLat]);
+
+  // ---- user nav puck: arrow = compass heading minus map rotation (never flips with the screen)
+  const headingRef = useRef<number | null>(null);
+  const arrowAngle = useRef(0);
+  const applyArrow = () => {
+    const m = mapRef.current;
+    const el = userMarker.current?.getElement().querySelector(".nav-arrow") as SVGElement | null;
+    if (!m || !el) return;
+    const h = headingRef.current;
+    if (h === null) { el.classList.add("no-heading"); el.style.transform = `rotate(${arrowAngle.current}deg)`; return; }
+    el.classList.remove("no-heading");
+    const target = h - m.getBearing();
+    const delta = ((target - arrowAngle.current + 540) % 360) - 180; // shortest way round
+    arrowAngle.current += delta;
+    el.style.transform = `rotate(${arrowAngle.current}deg)`;
+  };
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m) return;
+    const f = () => applyArrow();
+    m.on("rotate", f);
+    return () => { m.off("rotate", f); };
+  }, [mapRef.current]);
 
   // ---- user nav puck (GPS only — cheap)
   const lastGpsRef = useRef<{ lon: number; lat: number; heading: number | null } | null>(null);
@@ -953,34 +987,18 @@ export default function MapView(props: MapViewProps) {
     if (!userMarker.current) {
       const el = document.createElement("div");
       el.className = "pin-user";
-      el.innerHTML = `<div class="nav-puck-wrap">
-        <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
-          <circle cx="24" cy="24" r="20" fill="#0f0f0f"/>
-          <!-- curved-back navigation arrow -->
-          <path fill="#ffffff" d="
-            M24 13
-            C25.4 13 26.4 13.7 26.7 15
-            L29.2 24.2
-            C29.5 25.3 28.9 26.2 27.9 26.4
-            C27.5 26.5 27.1 26.4 26.7 26.2
-            L24.8 25.2
-            C24.3 24.9 23.7 24.9 23.2 25.2
-            L21.3 26.2
-            C20.3 26.7 19.1 26.3 18.8 25.2
-            L21.3 15
-            C21.6 13.7 22.6 13 24 13
-            Z"/>
+      el.innerHTML = `<div class="nav-puck">
+        <svg class="nav-arrow" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3.4 L19.4 20.2 L12 16.2 L4.6 20.2 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
         </svg>
       </div>`;
-      userMarker.current = new Marker({ element: el, anchor: "center", pitchAlignment: "map", rotationAlignment: "viewport" })
+      userMarker.current = new Marker({ element: el, anchor: "center", pitchAlignment: "viewport", rotationAlignment: "viewport" })
         .setLngLat([g.lon, g.lat]).addTo(m);
     } else {
       userMarker.current.setLngLat([g.lon, g.lat]);
     }
-    const wrap = userMarker.current.getElement().querySelector(".nav-puck-wrap") as HTMLElement | null;
-    if (wrap && heading !== null) {
-      wrap.style.transform = `rotate(${heading}deg)`;
-    }
+    headingRef.current = heading;
+    applyArrow();
 
     const acc = m.getSource("user-accuracy") as GeoJSONSource | undefined;
     if (acc) {

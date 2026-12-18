@@ -1,4 +1,5 @@
 import type { GpsPosition, GpsState } from "./types";
+import { Compass } from "./compass";
 
 /**
  * Geolocation controller.
@@ -13,42 +14,21 @@ export class GpsController {
   private watchId: number | null = null;
   private listeners = new Set<(s: GpsState) => void>();
 
-  private orientHandler: ((e: DeviceOrientationEvent) => void) | null = null;
+  private compass = new Compass(h => this.onCompass(h));
+  private compassHeading: number | null = null;
+  private course: { deg: number; at: number } | null = null;
 
-  private startCompass(): void {
-    if (this.orientHandler || typeof window === "undefined") return;
-    const DOE = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
-    if (typeof DOE.requestPermission === "function") {
-      DOE.requestPermission().catch(() => { /* user denied motion */ });
-    }
-    this.orientHandler = (e: DeviceOrientationEvent) => {
-      // webkitCompassHeading (iOS) is degrees from north; alpha is inverted on some browsers
-      const anyE = e as DeviceOrientationEvent & { webkitCompassHeading?: number };
-      let heading: number | null = null;
-      if (typeof anyE.webkitCompassHeading === "number") {
-        heading = anyE.webkitCompassHeading;
-      } else if (typeof e.alpha === "number") {
-        heading = (360 - e.alpha) % 360;
-      }
-      if (heading === null || !isFinite(heading)) return;
-      const prev = this.state.position;
-      if (!prev) return;
-      // Only update heading — do not thrash position
-      if (prev.heading !== null && Math.abs(prev.heading - heading) < 3) return;
-      this.emit({
-        position: { ...prev, heading },
-        message: this.state.message,
-      });
-    };
-    window.addEventListener("deviceorientation", this.orientHandler, true);
+  private onCompass(h: number): void {
+    this.compassHeading = h;
+    const prev = this.state.position;
+    if (!prev) return;
+    // while walking fast the GPS course is more reliable than the magnetometer
+    if (this.course && Date.now() - this.course.at < 2500 && (prev.speed ?? 0) > 1.2) return;
+    this.emit({ position: { ...prev, heading: h }, message: this.state.message });
   }
 
-  private stopCompass(): void {
-    if (this.orientHandler) {
-      window.removeEventListener("deviceorientation", this.orientHandler, true);
-      this.orientHandler = null;
-    }
-  }
+  private startCompass(): void { void this.compass.request(); }
+  private stopCompass(): void { this.compass.detach(); }
 
   private state: GpsState = { status: "idle", position: null, message: "", method: null };
   private coarseTried = false;
@@ -84,6 +64,7 @@ export class GpsController {
   }
 
   async start(): Promise<void> {
+    this.startCompass(); // first line: iOS needs the permission prompt inside the tap
     if (!GpsController.supported()) {
       this.emit({ status: "unavailable", message: "This browser does not expose a GPS API." });
       return;
@@ -103,7 +84,6 @@ export class GpsController {
   }
 
   private watch(): void {
-    this.startCompass();
     this.watchId = navigator.geolocation.watchPosition(
       pos => {
         this.coarseTried = true;
@@ -130,14 +110,16 @@ export class GpsController {
   }
 
   private toPosition(pos: GeolocationPosition): GpsPosition {
+    const speed = typeof pos.coords.speed === "number" && isFinite(pos.coords.speed) ? pos.coords.speed : null;
+    const course = typeof pos.coords.heading === "number" && isFinite(pos.coords.heading) ? pos.coords.heading : null;
+    if (course !== null && (speed ?? 0) > 1.2) this.course = { deg: course, at: Date.now() };
+    const moving = course !== null && (speed ?? 0) > 1.2;
     return {
       lon: pos.coords.longitude,
       lat: pos.coords.latitude,
       accuracy: pos.coords.accuracy ?? 0,
-      heading: (typeof pos.coords.heading === "number" && isFinite(pos.coords.heading) && (pos.coords.speed ?? 0) > 0.5)
-        ? pos.coords.heading
-        : (this.state.position?.heading ?? (typeof pos.coords.heading === "number" ? pos.coords.heading : null)),
-      speed: typeof pos.coords.speed === "number" ? pos.coords.speed : null,
+      heading: moving ? course : (this.compassHeading ?? this.state.position?.heading ?? null),
+      speed,
       at: Date.now()
     };
   }
@@ -185,7 +167,6 @@ export class GpsController {
   }
 
   private watchLoose(): void {
-    this.startCompass();
     this.watchId = navigator.geolocation.watchPosition(
       pos => this.emit({
         status: "active", method: "coarse", position: this.toPosition(pos),
@@ -197,7 +178,6 @@ export class GpsController {
   }
 
   stopWatch() {
-    this.stopCompass();
     if (this.watchId !== null) {
       navigator.geolocation.clearWatch(this.watchId);
       this.watchId = null;
@@ -205,6 +185,7 @@ export class GpsController {
   }
 
   stop() {
+    this.stopCompass();
     this.stopWatch();
     this.emit({ status: "idle", position: null, method: null, message: "GPS stopped" });
   }

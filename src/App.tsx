@@ -11,7 +11,7 @@ import MenuDrawer from "./components/MenuDrawer";
 import type { Area, Costing, GpsState, Poi, Route, SearchHit, Unit } from "./types";
 import { apiHealth, loadPois, loadStaticAreas, loadUnits, submitPlace, loadRemotePaths, createRemotePath, deleteRemotePath, updateRemotePath } from "./data";
 import { searchEverything } from "./search";
-import { fetchRoute, COSTING_LABEL, buildCampusGraph } from "./routing";
+import { fetchRoute, COSTING_LABEL, buildCampusGraph, campusWalk, nearCampus } from "./routing";
 import { GpsController } from "./gps";
 import { formatDistance, formatDuration, haversine, COVERAGE_BOUNDS, COVERAGE_CENTER, CAMERA, ANCHOR_BUILDING } from "./geo";
 import { BASEMAPS } from "./mapStyle";
@@ -177,7 +177,7 @@ export default function App() {
     } as Poi));
     setDestination(h.name);
     if (h.lat !== null && h.lon !== null) frozenDestRef.current = { lon: h.lon, lat: h.lat };
-    mapGet()?.flyTo({ center: [h.lon!, h.lat!], zoom: Math.max(mapRef.current.getZoom(), 17), essential: true });
+    if (h.source !== "map-drop") mapGet()?.flyTo({ center: [h.lon!, h.lat!], zoom: Math.max(mapRef.current.getZoom(), 17), essential: true });
     setSheetOpen(true);
   }, [pois]);
 
@@ -247,6 +247,27 @@ export default function App() {
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [destKey, hasStart, costing]);
+
+  // Keep the thread glued to the "my location" puck while walking (re-routes locally, no network).
+  const lastLiveRef = useRef<{ lon: number; lat: number; t: number } | null>(null);
+  useEffect(() => {
+    const pos = gps.position;
+    const dest = frozenDestRef.current;
+    if (!route || !pos || !dest || costing !== "pedestrian" || gps.status !== "active" || gps.method === "manual") return;
+    const now = Date.now(), last = lastLiveRef.current;
+    const moved = last ? haversine(last.lat, last.lon, pos.lat, pos.lon) : Infinity;
+    if (last && (moved < 3 || now - last.t < 900)) return;
+    lastLiveRef.current = { lon: pos.lon, lat: pos.lat, t: now };
+    const from: [number, number] = [pos.lon, pos.lat], to: [number, number] = [dest.lon, dest.lat];
+    let next = nearCampus(from[0], from[1]) && nearCampus(to[0], to[1]) ? campusWalk(from, to) : null;
+    if (!next) {
+      const geom = route.geometry.map(c => [c[0], c[1]] as [number, number]);
+      geom[0] = from;
+      next = { ...route, geometry: geom };
+    }
+    setRoute(next);
+    if (haversine(pos.lat, pos.lon, dest.lat, dest.lon) < 12) setStatus("You have arrived.");
+  }, [gps.position?.lon, gps.position?.lat]);
 
   // ---------------------------------------------------------------- GPS
   const locateMe = useCallback(() => {
@@ -545,20 +566,6 @@ export default function App() {
       return;
     }
 
-    // Snap to a nearby place if very close; otherwise drop a pin anywhere
-    const near = pois
-      .map(p => ({ p, d: haversine(lat, lon, p.lat, p.lon) }))
-      .sort((a, b) => a.d - b.d)[0];
-    if (near && near.d < 35) {
-      selectHit({
-        id: near.p.id, name: near.p.name || near.p.label, category: near.p.category,
-        subcategory: near.p.subcategory, label: near.p.label, lat: near.p.lat, lon: near.p.lon,
-        address: near.p.address, source: near.p.source, verified: near.p.verified,
-        kind: "poi", distance_m: Math.round(near.d)
-      });
-      return;
-    }
-
     // Drop destination anywhere on the map
     const dropped: SearchHit = {
       id: "drop-" + lon.toFixed(5) + "-" + lat.toFixed(5),
@@ -574,7 +581,7 @@ export default function App() {
       distance_m: null,
     };
     selectHit(dropped);
-  }, [pois, pickMode, selectHit, editMode]);
+  }, [pickMode, selectHit, editMode]);
 
   const onViewportChange = useCallback((bbox: number[]) => {
     const map = mapRef.current;

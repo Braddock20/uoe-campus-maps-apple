@@ -1,7 +1,26 @@
 import type { Costing, Route, RouteStep } from "./types";
-import { campusWalk, nearCampus, buildCampusGraph } from "./campusRouter";
+import { campusWalk, nearCampus, buildCampusGraph, setNetwork, directRoute, distM } from "./campusRouter";
 
-export { buildCampusGraph, nearCampus };
+export { buildCampusGraph, nearCampus, campusWalk };
+
+let extraLoaded: Promise<void> | null = null;
+/** Pull the stacked road / footpath layers into the routing graph (once). */
+export function loadExtraNetworks(): Promise<void> {
+  if (!extraLoaded) {
+    extraLoaded = (async () => {
+      const get = async (url: string) => { try { const r = await fetch(url, { cache: "no-cache" }); return r.ok ? await r.json() : null; } catch { return null; } };
+      const [transport, osmPaths, tracedFoot] = await Promise.all([
+        get("/data/stack/transport.geojson"),
+        get("/data/stack/osm-paths.geojson"),
+        get("/data/traced/footpaths-lines.geojson"),
+      ]);
+      if (transport) setNetwork("stack-transport", transport, 1);
+      if (osmPaths) setNetwork("stack-osm-paths", osmPaths, 1);
+      if (tracedFoot) setNetwork("traced-footpaths", tracedFoot, 1);
+    })();
+  }
+  return extraLoaded;
+}
 
 const VALHALLA = "https://valhalla1.openstreetmap.de/route";
 const OSRM_FOOT = "https://routing.openstreetmap.de/routed-foot/route/v1/foot";
@@ -108,37 +127,39 @@ export async function fetchRoute(
   to: [number, number],
   costing: Costing = "pedestrian"
 ): Promise<Route> {
-  // On campus: ONLY the footpath network. External routers cut through
-  // buildings/fences because OSM lacks campus barriers.
+  const straight = distM(from, to);
+  let local: Route | null = null;
+
+  // Walking inside the mapped area: our own router over EVERY path / road layer.
   if (costing === "pedestrian" && nearCampus(from[0], from[1]) && nearCampus(to[0], to[1])) {
+    try { await loadExtraNetworks(); } catch { /* optional layers */ }
     try {
-      const local = campusWalk(from, to);
-      if (local && local.geometry?.length >= 2) {
-        return snapEnds(local, from, to);
-      }
-    } catch { /* fall through */ }
+      local = campusWalk(from, to);
+      // a tiny hop should never turn into a long detour
+      if (local && straight <= 30 && local.distance_m > straight * 2.2) local = directRoute(from, to);
+    } catch { local = null; }
+    // Only look for a shorter online route when ours looks like a big detour
+    const detour = !!local && local.distance_m > 250 && local.distance_m > straight * 1.7;
+    if (local && !detour) return snapEnds(local, from, to);
   }
 
   const candidates: Route[] = [];
+  if (local) candidates.push(local);
   try {
     const o = await osrm(from, to, costing);
     if (o) candidates.push(snapEnds(o, from, to));
   } catch { /* ignore */ }
-  try {
-    const v = await valhalla(from, to, costing);
-    if (v) candidates.push(snapEnds(v, from, to));
-  } catch { /* ignore */ }
-
   if (!candidates.length) {
-    // Last resort on campus: still refuse a straight cut through buildings —
-    // walk via nearest path nodes only (campusWalk already handles that).
     try {
-      const local = campusWalk(from, to);
-      if (local) return snapEnds(local, from, to);
+      const v = await valhalla(from, to, costing);
+      if (v) candidates.push(snapEnds(v, from, to));
     } catch { /* ignore */ }
-    throw new Error("No walking route found on the path network.");
   }
 
+  if (!candidates.length) {
+    // Never leave the user without a thread: join the two points directly.
+    return directRoute(from, to);
+  }
   candidates.sort((a, b) => a.distance_m - b.distance_m);
   return candidates[0];
 }

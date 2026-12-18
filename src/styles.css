@@ -271,31 +271,23 @@ footer { font-size: 10px; color: #9aa0a6; line-height: 1.5; }
   font-size: 13px; box-shadow: var(--shadow-lg);
 }
 
-/* map markers — premium navigation design */
-.pin-selected {
-  width: 32px;
-  height: 32px;
-  position: relative;
-  pointer-events: none;
-}
-.pin-selected svg { display: block; width: 32px; height: 32px; overflow: visible; }
+/* map markers — reference design: black "my location" puck + glowing orange destination */
+.maplibregl-marker.pin-selected, .pin-selected { width: 64px; height: 64px; position: absolute; top: 0; left: 0; pointer-events: none; }
+.pin-selected svg { display: block; width: 64px; height: 64px; overflow: visible; }
 
-.pin-user {
-  width: 52px;
-  height: 52px;
-  position: relative;
-  pointer-events: none;
+.maplibregl-marker.pin-user, .pin-user { width: 46px; height: 46px; position: absolute; top: 0; left: 0; pointer-events: none; }
+.pin-user .nav-puck {
+  width: 46px; height: 46px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #2a2a2d 0%, #151517 70%);
+  box-shadow: 0 7px 16px rgba(0, 0, 0, 0.34), 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: grid; place-items: center;
 }
-.pin-user .nav-puck-wrap {
-  width: 52px;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  transform-origin: 50% 50%;
-  will-change: transform;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.28));
+.pin-user .nav-arrow {
+  width: 24px; height: 24px; display: block; overflow: visible;
+  transform-origin: 50% 54%; will-change: transform;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
 }
-.pin-user svg { display: block; width: 48px; height: 48px; overflow: visible; }
+.pin-user .nav-arrow.no-heading { opacity: 0.55; }
 
 /* modal */
 .modal-backdrop {
