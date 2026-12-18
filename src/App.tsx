@@ -9,7 +9,7 @@ import AddPlaceDialog from "./components/AddPlaceDialog";
 import EditToolbar, { type EditMode } from "./components/EditToolbar";
 import MenuDrawer from "./components/MenuDrawer";
 import type { Area, Costing, GpsState, Poi, Route, SearchHit, Unit } from "./types";
-import { apiHealth, loadPois, loadStaticAreas, loadUnits, submitPlace, loadRemotePaths, createRemotePath, deleteRemotePath } from "./data";
+import { apiHealth, loadPois, loadStaticAreas, loadUnits, submitPlace, loadRemotePaths, createRemotePath, deleteRemotePath, updateRemotePath } from "./data";
 import { searchEverything } from "./search";
 import { fetchRoute, COSTING_LABEL, buildCampusGraph } from "./routing";
 import { GpsController } from "./gps";
@@ -35,6 +35,9 @@ export default function App() {
   const [draftCoords, setDraftCoords] = useState<[number, number][]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [selectedPathId, setSelectedPathId] = useState<string | null>(null);
+  const [selectedPathCoords, setSelectedPathCoords] = useState<[number, number][] | null>(null);
+  const [selectedPathIsUser, setSelectedPathIsUser] = useState(false);
   const [editStatus, setEditStatus] = useState("");
   const shellRef = useRef<HTMLElement | null>(null);
   const [roads, setRoads] = useState<any>(EMPTY_GEO);
@@ -244,9 +247,14 @@ export default function App() {
   const onEditMode = useCallback((m: EditMode) => {
     setEditMode(m);
     setDraftCoords([]);
+    setSelectedPathId(null);
+    setSelectedPathCoords(null);
     setEditStatus(
       m === "draw-path" ? "Draw mode: tap the map to place path points."
-      : m === "delete-path" ? "Delete mode: tap a path to remove it."
+      : m === "edit-path" ? "Tap a path, then drag the white points to reshape it."
+      : m === "delete-path" ? "Tap a path to remove it."
+      : m === "draw-sports" ? "Tap corners of a pitch/court, then Save."
+      : m === "edit-building" ? "Tap a building to set its name."
       : ""
     );
   }, []);
@@ -305,6 +313,134 @@ export default function App() {
   const onDrawDoubleClick = useCallback(() => {
     onFinishPath();
   }, [onFinishPath]);
+
+  const onPathSelect = useCallback((pathId: string, coords: [number, number][], isUser: boolean) => {
+    setSelectedPathId(pathId);
+    setSelectedPathCoords(coords.map(c => [c[0], c[1]] as [number, number]));
+    setSelectedPathIsUser(isUser);
+    setEditStatus(isUser ? "Drag points to reshape. Save when done." : "Base path — edits save as a corrected user path.");
+  }, []);
+
+  const onVertexDrag = useCallback((index: number, lon: number, lat: number) => {
+    setSelectedPathCoords(prev => {
+      if (!prev) return prev;
+      const next = prev.map((c, i) => (i === index ? [lon, lat] as [number, number] : c));
+      return next;
+    });
+  }, []);
+
+  const onSavePathEdit = useCallback(async () => {
+    if (!selectedPathId || !selectedPathCoords || selectedPathCoords.length < 2) return;
+    // Update local feature collection
+    const updateFeat = (f: any) => {
+      if (String(f.properties?.id) !== selectedPathId) return f;
+      return {
+        ...f,
+        properties: { ...f.properties, user: true, source: f.properties?.source === "base" ? "user-corrected" : f.properties?.source },
+        geometry: { type: "LineString", coordinates: selectedPathCoords },
+      };
+    };
+    const inUser = userPaths.features.some(f => String(f.properties.id) === selectedPathId);
+    let nextFeatures = inUser
+      ? userPaths.features.map(updateFeat)
+      : [...userPaths.features, {
+          type: "Feature" as const,
+          properties: {
+            id: selectedPathId,
+            name: "Corrected path",
+            highway: "footway",
+            source: "user-corrected",
+            user: true,
+          },
+          geometry: { type: "LineString" as const, coordinates: selectedPathCoords },
+        }];
+    const next: PathCollection = { type: "FeatureCollection", features: nextFeatures };
+    persistUserPaths(next);
+    setEditStatus("Saving path correction…");
+    if (inUser || selectedPathIsUser) {
+      const res = await updateRemotePath(selectedPathId, { coordinates: selectedPathCoords });
+      if (!res.ok) {
+        // create if update failed (base path id may not exist server-side)
+        const created = await createRemotePath({
+          id: selectedPathId,
+          name: "Corrected path",
+          coordinates: selectedPathCoords,
+        });
+        setEditStatus(created.ok ? "Correction saved to backend." : ("Saved locally — " + (created.error || res.error)));
+      } else {
+        setEditStatus("Path correction saved to backend.");
+      }
+    } else {
+      const created = await createRemotePath({
+        id: selectedPathId,
+        name: "Corrected path",
+        coordinates: selectedPathCoords,
+      });
+      setEditStatus(created.ok ? "Correction saved to backend." : ("Saved locally — " + (created.error || "offline")));
+    }
+  }, [selectedPathId, selectedPathCoords, selectedPathIsUser, userPaths, persistUserPaths]);
+
+  const onBuildingSelect = useCallback((id: string, props: Record<string, unknown>) => {
+    const current = String(props.name || props.label || "");
+    const name = window.prompt("Building name", current);
+    if (name === null) return;
+    setBuildings((prev: any) => ({
+      type: "FeatureCollection",
+      features: (prev?.features || []).map((f: any) => {
+        const fid = String(f.properties?.id || f.id || "");
+        if (fid !== id) return f;
+        return {
+          ...f,
+          properties: {
+            ...f.properties,
+            name,
+            label: name,
+            campus: 1,
+            user_named: true,
+          },
+        };
+      }),
+    }));
+    try {
+      const key = "uoe-apple-building-names";
+      const map = JSON.parse(localStorage.getItem(key) || "{}");
+      map[id] = name;
+      localStorage.setItem(key, JSON.stringify(map));
+    } catch { /* ignore */ }
+    setEditStatus(`Named building “${name}”.`);
+  }, []);
+
+  const onFinishSports = useCallback(() => {
+    setDraftCoords(prev => {
+      if (prev.length < 3) {
+        setEditStatus("Need at least 3 corners for a sports area.");
+        return prev;
+      }
+      const ring = [...prev, prev[0]];
+      const name = window.prompt("Sports area name (e.g. Football pitch)", "Sports pitch") || "Sports pitch";
+      setSports((s: any) => ({
+        type: "FeatureCollection",
+        features: [
+          ...(s?.features || []),
+          {
+            type: "Feature",
+            properties: { name, leisure: "pitch", sport: "multi", source: "user-drawn" },
+            geometry: { type: "Polygon", coordinates: [ring] },
+          },
+        ],
+      }));
+      try {
+        const key = "uoe-apple-sports-areas";
+        const existing = JSON.parse(localStorage.getItem(key) || "[]");
+        existing.push({ name, coordinates: [ring] });
+        localStorage.setItem(key, JSON.stringify(existing));
+      } catch { /* ignore */ }
+      setEditStatus(`Saved sports area “${name}”.`);
+      return [];
+    });
+  }, []);
+
+
 
   const onPathClick = useCallback((pathId: string, isUser: boolean) => {
     if (editMode !== "delete-path") return;
@@ -468,8 +604,28 @@ export default function App() {
           <button type="button" className="primary" onClick={onFinishPath} disabled={draftCoords.length < 2}>Save</button>
         </div>
       )}
+      {editMode === "edit-path" && (
+        <div className="draw-strip">
+          <span>{selectedPathId ? "Drag white points" : "Tap a path"}</span>
+          {selectedPathId && (
+            <button type="button" className="primary" onClick={onSavePathEdit}>Save moves</button>
+          )}
+          <button type="button" onClick={() => onEditMode("navigate")}>Done</button>
+        </div>
+      )}
+      {editMode === "draw-sports" && (
+        <div className="draw-strip">
+          <span>{draftCoords.length < 3 ? "Tap corners" : `${draftCoords.length} corners`}</span>
+          <button type="button" onClick={onUndoVertex} disabled={draftCoords.length < 1}>Undo</button>
+          <button type="button" onClick={onCancelDraw}>Cancel</button>
+          <button type="button" className="primary" onClick={onFinishSports} disabled={draftCoords.length < 3}>Save</button>
+        </div>
+      )}
       {editMode === "delete-path" && (
         <div className="draw-strip"><span>Tap a path to delete</span><button type="button" onClick={() => onEditMode("navigate")}>Done</button></div>
+      )}
+      {editMode === "edit-building" && (
+        <div className="draw-strip"><span>Tap a building to name it</span><button type="button" onClick={() => onEditMode("navigate")}>Done</button></div>
       )}
 
       <TopBar
@@ -673,6 +829,12 @@ export default function App() {
             onDrawClick={onDrawClick}
             onDrawDoubleClick={onDrawDoubleClick}
             onPathClick={onPathClick}
+            selectedPathId={selectedPathId}
+            selectedPathCoords={selectedPathCoords}
+            onPathSelect={onPathSelect}
+            onVertexDrag={onVertexDrag}
+            onBuildingSelect={onBuildingSelect}
+            view3d={basemapId === "uoe-3d"}
           />
           <EditToolbar
             mode={editMode}

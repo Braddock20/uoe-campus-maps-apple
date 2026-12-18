@@ -57,7 +57,7 @@ interface SubmissionRow {
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, X-Seed-Key',
   'Access-Control-Max-Age': '86400',
 };
@@ -729,6 +729,43 @@ async function handlePathCreate(env: Env, request: Request): Promise<Response> {
   }, 201);
 }
 
+
+async function handlePathUpdate(env: Env, id: string, request: Request): Promise<Response> {
+  await ensureFootpathTable(env);
+  if (!id) return badRequest('path id required');
+  let body: unknown;
+  try { body = await request.json(); } catch { return badRequest('body must be valid JSON'); }
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    return badRequest('body must be a JSON object');
+  }
+  const payload = body as Record<string, unknown>;
+  const coordsRaw = payload.coordinates ?? (payload.geometry as any)?.coordinates;
+  if (!Array.isArray(coordsRaw) || coordsRaw.length < 2) {
+    return badRequest('coordinates must be a LineString with at least 2 positions');
+  }
+  const coordinates: [number, number][] = [];
+  for (const c of coordsRaw) {
+    if (!Array.isArray(c) || c.length < 2 || typeof c[0] !== 'number' || typeof c[1] !== 'number') {
+      return badRequest('each coordinate must be [lon, lat] numbers');
+    }
+    coordinates.push([c[0], c[1]]);
+  }
+  const name = text(payload.name).trim();
+  const now = new Date().toISOString();
+  if (name) {
+    const result = await env.DB.prepare(
+      'UPDATE footpath SET coordinates = ?, name = ?, updated_at = ? WHERE id = ? AND deleted = 0'
+    ).bind(JSON.stringify(coordinates), name, now, id).run();
+    if (!result.meta.changes) return json({ error: 'path not found' }, 404);
+  } else {
+    const result = await env.DB.prepare(
+      'UPDATE footpath SET coordinates = ?, updated_at = ? WHERE id = ? AND deleted = 0'
+    ).bind(JSON.stringify(coordinates), now, id).run();
+    if (!result.meta.changes) return json({ error: 'path not found' }, 404);
+  }
+  return json({ ok: true, id, coordinates });
+}
+
 async function handlePathDelete(env: Env, id: string): Promise<Response> {
   await ensureFootpathTable(env);
   if (!id) return badRequest('path id required');
@@ -785,6 +822,7 @@ export default {
       if (path.startsWith('/api/paths/')) {
         const id = decodeURIComponent(path.slice('/api/paths/'.length));
         if (request.method === 'DELETE') return await handlePathDelete(env, id);
+        if (request.method === 'PUT') return await handlePathUpdate(env, id, request);
         return json({ error: 'method not allowed' }, 405);
       }
 

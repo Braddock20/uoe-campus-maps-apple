@@ -66,7 +66,10 @@ export default function MenuDrawer(p: MenuDrawerProps) {
               [
                 ["navigate", "Pan"],
                 ["draw-path", "Draw path"],
+                ["edit-path", "Move path"],
                 ["delete-path", "Delete path"],
+                ["draw-sports", "Sports area"],
+                ["edit-building", "Name building"],
               ] as const
             ).map(([id, label]) => (
               <button

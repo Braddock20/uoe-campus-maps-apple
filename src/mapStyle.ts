@@ -147,35 +147,39 @@ export function buildStyle(basemap: Basemap): any {
 
 /** Theme tokens for data overlays — driven by active basemap id. */
 export function overlayTheme(basemapId: string) {
-  const apple = basemapId === "uoe-apple";
+  const apple = basemapId === "uoe-apple" || basemapId === "uoe-3d";
   const illustrated = basemapId === "uoe-illustrated";
   const dark = basemapId === "uoe-dark";
   const sat = basemapId === "satellite" || basemapId === "hybrid";
   if (apple) {
+    // Modern product map: soft greys, white paths, readable 3D massing
     return {
-      buildingFill: "#dccfb6",
-      buildingLine: "#bda983",
-      otherBuildingFill: "#ddd0b8",
-      campusBuildingFill: "#ecc79a",
-      campusBuildingLine: "#c99a62",
-      roadCase: "#d3c3a0",
+      buildingFill: "#e6e4e0",
+      buildingLine: "#9b9690",
+      otherBuildingFill: "#ebe9e5",
+      campusBuildingFill: "#ddd9d3",
+      campusBuildingLine: "#7a756e",
+      buildingExtrusion: "#cfcbc4",
+      roadCase: "#c8c4bc",
       roadFill: "#ffffff",
-      roadMajorCase: "#e0b94f",
-      roadMajorFill: "#ffe39a",
-      roadMinorCase: "#ddd0b4",
-      roadMinorFill: "#fbf6ea",
-      path: "#e2793d",
-      pathDash: true,
-      vegetation: "#b6d994",
-      vegetationOpacity: 1,
-      sports: "#8fd3a0",
-      sportsLine: "#4fae6c",
-      label: "#34322d",
-      labelHalo: "#f9f4e8",
-      boundary: "#8e7fc0",
-      verifiedFill: "#f2d089",
-      verifiedLine: "#d09a2e",
-      flat: true,
+      roadMajorCase: "#b8b3aa",
+      roadMajorFill: "#ffffff",
+      roadMinorCase: "#d2cec6",
+      roadMinorFill: "#faf9f7",
+      path: "#f4f3f0",
+      pathCase: "#a8a39b",
+      pathDash: false,
+      vegetation: "#c5d6b8",
+      vegetationOpacity: 0.85,
+      sports: "#b7c9a8",
+      sportsLine: "#7d9170",
+      label: "#2c2c2e",
+      labelHalo: "#f7f5f1",
+      boundary: "#aea9a1",
+      verifiedFill: "#e8e4dc",
+      verifiedLine: "#8a857c",
+      flat: false,
+      pitchDefault: 45,
     };
   }
   if (illustrated) {

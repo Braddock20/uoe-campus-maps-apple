@@ -189,3 +189,22 @@ export async function deleteRemotePath(id: string): Promise<{ ok: boolean; error
     return { ok: false, error: e?.message || "network error" };
   }
 }
+
+export async function updateRemotePath(
+  id: string,
+  input: { coordinates: [number, number][]; name?: string }
+): Promise<{ ok: boolean; error?: string }> {
+  if (!API_BASE) return { ok: false, error: "API not configured" };
+  try {
+    const res = await fetch(API_BASE + "/api/paths/" + encodeURIComponent(id), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(input),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: data?.error || res.statusText };
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.message || "network error" };
+  }
+}
