@@ -107,7 +107,7 @@ export default function MapView(props: MapViewProps) {
     });
     map.on("error", (e: any) => console.error("[map]", e?.error?.message ?? e));
 
-    const RAW_HIDE = ["road-case","road-network","road-labels","campus-boundary-fill","campus-boundary-line","other-buildings-fill","other-buildings-line","campus-buildings-fill","campus-buildings-line","campus-building-labels","campus-buildings-3d","campus-vegetation-fill","campus-path-lines","campus-sports-fill","campus-sports-line","verified-fill","verified-line","verified-labels"];
+    const RAW_HIDE = ["road-case","road-network","road-labels","campus-boundary-fill","campus-boundary-line","other-buildings-fill","other-buildings-line","campus-buildings-fill","campus-buildings-line","campus-building-labels","campus-buildings-3d","campus-vegetation-fill","campus-path-lines","campus-path-labels","campus-sports-fill","campus-sports-line","verified-fill","verified-line","verified-labels"];
     const STACK_IDS = ["stack-landcover-fill","stack-landuse-fill","stack-osm-areas-fill","stack-transport-case","stack-transport-fill","stack-transport-walk","stack-canopy-fill","stack-contours-line","stack-contours-label","stack-places-dot","stack-places-label"];
     const STACK_FILL_IDS = ["stack-landcover-fill","stack-landuse-fill","stack-osm-areas-fill","stack-canopy-fill"];
     const OLD_ROADS = ["road-case","road-network"];
@@ -467,6 +467,18 @@ export default function MapView(props: MapViewProps) {
           layout: { "line-cap": "round", "line-join": "round" },
           paint: { "line-color": th.path, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.4, 17, 3], "line-opacity": 0.95, ...((th as any).pathDash ? { "line-dasharray": [2, 1.4] } : {}) }
         });
+        m.addLayer({
+          id: "campus-path-labels", type: "symbol", source: "campus-paths", minzoom: 15,
+          layout: {
+            "symbol-placement": "line",
+            "text-field": ["get", "name"],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 15, 9, 18, 12],
+            "text-padding": 3,
+            "text-optional": true
+          },
+          paint: { "text-color": th.label, "text-halo-color": th.labelHalo, "text-halo-width": 1.5 }
+        });
       }
       
       if (!m.getSource("campus-vegetation") && p.vegetation) {
@@ -591,7 +603,7 @@ export default function MapView(props: MapViewProps) {
     for (const id of ["campus-boundary-line", "campus-buildings-fill",
                       "campus-buildings-line", "campus-buildings-3d", "campus-buildings-labels",
                       "other-buildings-fill", "other-buildings-line", "verified-fill", "verified-line", "verified-labels",
-                      "campus-path-lines"]) {
+                      "campus-path-lines", "campus-path-labels"]) {
       if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", p.showCampus ? "visible" : "none");
     }
 

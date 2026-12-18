@@ -58,5 +58,5 @@ for j in range(NY):
         except Exception as e:
             print(f"chunk {i},{j} FAILED {e}", flush=True)
         time.sleep(0.35)
-json.dump(manifest, open("chunks/manifest.json","w"), indent=1)
+json.dump(manifest, open(os.path.join(OUT, "manifest.json"), "w"), indent=1)
 print("DONE chunks:", len(manifest), flush=True)
