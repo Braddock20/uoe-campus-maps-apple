@@ -53,7 +53,7 @@ export default function App() {
   const [destination, setDestination] = useState<string>("");
   const [gps, setGps] = useState<GpsState>({ status: "idle", position: null, message: "", method: null });
   const [categories, setCategories] = useState<string[]>([]);
-  const [basemapId, setBasemapId] = useState("uoe-apple");
+  const [basemapId, setBasemapId] = useState("studio");
   const [showRoads, setShowRoads] = useState(true);
   const [showCampus, setShowCampus] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -706,7 +706,7 @@ export default function App() {
         onToggleFullscreen={onToggleFullscreen}
       />
       <div className="layer-switch" role="group" aria-label="Map layer">
-        {[["uoe-apple","Map"],["satellite","Satellite"],["hybrid","Hybrid"]].map(([id,label]) => (
+        {[["studio","Studio"],["studio-3d","3D Walk"],["satellite","Aerial"],["paths-only","Paths"]].map(([id,label]) => (
           <button key={id} className={basemapId === id ? "on" : ""} onClick={() => setBasemapId(id)} data-testid={"layer-" + id}>{label}</button>
         ))}
       </div>
@@ -897,7 +897,7 @@ export default function App() {
             onPathSelect={onPathSelect}
             onVertexDrag={onVertexDrag}
             onBuildingSelect={onBuildingSelect}
-            view3d={basemapId === "uoe-3d"}
+            view3d={basemapId === "studio-3d"}
           />
           <EditToolbar
             mode={editMode}

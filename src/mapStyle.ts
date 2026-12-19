@@ -7,7 +7,6 @@ export interface Basemap {
   attribution: string;
   maxzoom: number;
   note: string;
-  /** Solid canvas colour for pure-vector themes (no raster tiles). */
   background?: string;
   kind: "vector-canvas" | "raster";
 }
@@ -15,66 +14,38 @@ export interface Basemap {
 const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 /**
- * UoE map themes. "uoe" is the primary product look: a light, Apple-Maps-like
- * vector canvas. All building/road/path geometry still comes from our
- * satellite-derived datasets — only the visual language changes.
+ * Focused map types — grey studio product look + aerial + paths-only.
+ * Extra legacy themes removed to keep the product simple and fast.
  */
 export const BASEMAPS: Basemap[] = [
   {
-    id: "uoe-apple",
-    label: "UoE Apple",
+    id: "studio",
+    label: "Studio",
     kind: "vector-canvas",
-    background: "#f4eddc",
-    attribution: "UoE Campus Maps · exact campus geometry · " + OSM_ATTR,
+    background: "#e8e8e6",
+    attribution: "UoE Campus Maps · Studio",
     maxzoom: 20,
-    note: "Soft cream vector map with exact building, path and vegetation geometry"
+    note: "Soft grey / white / charcoal product map"
   },
   {
-    id: "uoe-illustrated",
-    label: "UoE Illustrated",
+    id: "studio-3d",
+    label: "3D Walk",
     kind: "vector-canvas",
-    background: "#091f2b",
-    attribution: "UoE Campus Maps · exact campus geometry · " + OSM_ATTR,
+    background: "#e8e8e6",
+    attribution: "UoE Campus Maps · 3D",
     maxzoom: 20,
-    note: "Illustrated campus map — exact building and landscape geometry"
-  },
-  {
-    id: "uoe",
-    label: "UoE Clean",
-    kind: "vector-canvas",
-    background: "#ebe6dc",
-    attribution: "UoE Campus Maps · building footprints Overture/Microsoft/OSM · " + OSM_ATTR,
-    maxzoom: 20,
-    note: "Clean light vector design — exact campus geometry"
-  },
-  {
-    id: "uoe-light",
-    label: "Light",
-    kind: "vector-canvas",
-    background: "#f5f2eb",
-    attribution: "UoE Campus Maps · " + OSM_ATTR,
-    maxzoom: 20,
-    note: "Brighter light canvas"
-  },
-  {
-    id: "uoe-dark",
-    label: "Dark",
-    kind: "vector-canvas",
-    background: "#1c1c1e",
-    attribution: "UoE Campus Maps · " + OSM_ATTR,
-    maxzoom: 20,
-    note: "Dark mode canvas"
+    note: "Tilted 3D buildings — walk-through feel"
   },
   {
     id: "satellite",
-    label: "Satellite",
+    label: "Aerial",
     kind: "raster",
     tiles: [
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
     ],
-    attribution: "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+    attribution: "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics",
     maxzoom: 19,
-    note: "Esri World Imagery (aerial / satellite)"
+    note: "Satellite imagery"
   },
   {
     id: "paths-only",
@@ -83,30 +54,10 @@ export const BASEMAPS: Basemap[] = [
     tiles: [
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
     ],
-    attribution: "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics",
+    attribution: "Tiles &copy; Esri",
     maxzoom: 19,
-    note: "Satellite with only footpaths — for gap filling"
+    note: "Aerial with footpaths only — for drawing gaps"
   },
-  {
-    id: "hybrid",
-    label: "Hybrid",
-    kind: "raster",
-    tiles: [
-      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-    ],
-    attribution: "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics",
-    maxzoom: 19,
-    note: "Satellite with vector overlays"
-  },
-  {
-    id: "osm",
-    label: "Streets",
-    kind: "raster",
-    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-    attribution: OSM_ATTR,
-    maxzoom: 19,
-    note: "OpenStreetMap standard tiles"
-  }
 ];
 
 export function buildStyle(basemap: Basemap): any {
@@ -120,14 +71,11 @@ export function buildStyle(basemap: Basemap): any {
         {
           id: "background",
           type: "background",
-          paint: {
-            "background-color": basemap.background || "#ebe6dc"
-          }
+          paint: { "background-color": basemap.background || "#e8e8e6" }
         }
       ]
     };
   }
-
   return {
     version: 8,
     name: basemap.label,
@@ -145,127 +93,66 @@ export function buildStyle(basemap: Basemap): any {
   };
 }
 
-/** Theme tokens for data overlays — driven by active basemap id. */
+/** Greyscale studio tokens — white massing, soft ground, dark labels on top. */
 export function overlayTheme(basemapId: string) {
-  const apple = basemapId === "uoe-apple" || basemapId === "uoe-3d";
-  const illustrated = basemapId === "uoe-illustrated";
-  const dark = basemapId === "uoe-dark";
-  const sat = basemapId === "satellite" || basemapId === "hybrid";
-  if (apple) {
-    // Modern product map: soft greys, white paths, readable 3D massing
-    return {
-      buildingFill: "#e6e4e0",
-      buildingLine: "#9b9690",
-      otherBuildingFill: "#ebe9e5",
-      campusBuildingFill: "#ddd9d3",
-      campusBuildingLine: "#7a756e",
-      buildingExtrusion: "#cfcbc4",
-      roadCase: "#c8c4bc",
-      roadFill: "#ffffff",
-      roadMajorCase: "#b8b3aa",
-      roadMajorFill: "#ffffff",
-      roadMinorCase: "#d2cec6",
-      roadMinorFill: "#faf9f7",
-      path: "#f4f3f0",
-      pathCase: "#a8a39b",
-      pathDash: false,
-      vegetation: "#c5d6b8",
-      vegetationOpacity: 0.85,
-      sports: "#b7c9a8",
-      sportsLine: "#7d9170",
-      label: "#2c2c2e",
-      labelHalo: "#f7f5f1",
-      boundary: "#aea9a1",
-      verifiedFill: "#e8e4dc",
-      verifiedLine: "#8a857c",
-      flat: false,
-      pitchDefault: 45,
-    };
-  }
-  if (illustrated) {
-    return {
-      buildingFill: "#f4c98b",
-      buildingLine: "#fff0c7",
-      campusBuildingFill: "#f5b86b",
-      campusBuildingLine: "#fff4d6",
-      roadCase: "#06151e",
-      roadFill: "#e8d6b0",
-      path: "#88d7c5",
-      vegetation: "#2d9b72",
-      vegetationOpacity: 0.94,
-      sports: "#2b9874",
-      label: "#f7e8c6",
-      labelHalo: "#123242",
-      boundary: "#70d6c1",
-      verifiedFill: "#e9a45f",
-      verifiedLine: "#ffe1a8",
-    };
-  }
-  if (dark) {
-    return {
-      buildingFill: "#3a3a3c",
-      buildingLine: "#48484a",
-      campusBuildingFill: "#2c3e50",
-      campusBuildingLine: "#5ac8fa",
-      roadCase: "#000000",
-      roadFill: "#3a3a3c",
-      path: "#8e8e93",
-      vegetation: "#1b3d2f",
-      vegetationOpacity: 0.55,
-      sports: "#1a4d2e",
-      label: "#f5f5f7",
-      labelHalo: "#1c1c1e",
-      boundary: "#5ac8fa",
-      verifiedFill: "#ffd60a33",
-      verifiedLine: "#ffd60a",
-    };
-  }
+  const sat = basemapId === "satellite" || basemapId === "paths-only";
+  const is3d = basemapId === "studio-3d" || basemapId === "uoe-3d";
+
   if (sat) {
     return {
-      buildingFill: "#ff9f1c",
-      buildingLine: "#ffd166",
-      otherBuildingFill: "#ff9f1c",
-      campusBuildingFill: "#ff6b35",
-      campusBuildingLine: "#ffe08a",
-      roadCase: "#1b1b1b",
+      buildingFill: "#ffffff",
+      buildingLine: "#ffffff",
+      otherBuildingFill: "#f0f0f0",
+      campusBuildingFill: "#ffffff",
+      campusBuildingLine: "#e8e8e8",
+      buildingExtrusion: "#f5f5f5",
+      roadCase: "#1a1a1a",
       roadFill: "#ffffff",
-      roadMajorCase: "#1b1b1b",
-      roadMajorFill: "#ffe066",
-      path: "#00e5ff",
-      pathDash: true,
-      vegetation: "#3ddc84",
-      vegetationOpacity: 0.28,
-      sports: "#2ecc71",
+      path: "#fff59d",
+      pathCase: "#c4a000",
+      pathDash: false,
+      vegetation: "#4ade80",
+      vegetationOpacity: 0.2,
+      sports: "#86efac",
+      sportsLine: "#ffffff",
       label: "#ffffff",
       labelHalo: "#000000",
-      boundary: "#a78bfa",
+      boundary: "#ffffff",
+      verifiedFill: "#ffffff",
+      verifiedLine: "#ff6b35",
       flat: true,
-      satellite: basemapId === "satellite",
-      verifiedFill: "#fbbc0455",
-      verifiedLine: "#fbbc04",
+      pitchDefault: 0,
     };
   }
-  // UoE Clean / Light — Apple Maps–inspired
+
+  // Studio / 3D Walk — sample-inspired white city, soft grey ground
   return {
-    buildingFill: "#ddd6cb",
-    buildingLine: "#c9c1b3",
-    campusBuildingFill: "#d8d0c4",
-    campusBuildingLine: "#b8b0a2",
-    roadCase: "#d4cfc4",
+    buildingFill: "#f4f4f2",
+    buildingLine: "#d0d0cc",
+    otherBuildingFill: "#f0f0ee",
+    campusBuildingFill: "#f7f7f5",
+    campusBuildingLine: "#c8c8c4",
+    buildingExtrusion: is3d ? "#f2f2f0" : "#eaeae6",
+    roadCase: "#d4d4d0",
     roadFill: "#ffffff",
-    path: "#c4b8a5",
-    vegetation: "#c5d9b8",
-    vegetationOpacity: 0.75,
-    sports: "#b5d4a8",
-    label: "#3a3a3c",
-    labelHalo: "#f5f2eb",
-    boundary: "#a1a1a6",
-    verifiedFill: "#e8dcc8",
-    verifiedLine: "#b8a88a",
+    path: "#fafaf8",
+    pathCase: "#b8b8b4",
+    pathDash: false,
+    vegetation: "#d8ddd4",
+    vegetationOpacity: 0.7,
+    sports: "#cfd6c8",
+    sportsLine: "#a8b0a0",
+    label: "#2a2a2a",
+    labelHalo: "#f5f5f3",
+    boundary: "#c0c0bc",
+    verifiedFill: "#ebebe8",
+    verifiedLine: "#a0a09c",
+    flat: !is3d,
+    pitchDefault: is3d ? 58 : 0,
+    is3d,
   };
 }
 
-/** Data-driven icon expression: one sprite per category. */
 export function poiIconExpression() {
   const expr: any = ["match", ["get", "category"]];
   for (const c of CATEGORIES) expr.push(c.id, "poi-" + slug(c.id));
@@ -277,7 +164,6 @@ export function slug(id: string): string {
   return id.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 }
 
-/** Adds every POI sprite to the map, then calls back. */
 export function loadPoiIcons(map: any, onReady: () => void) {
   const ids = [...new Set([...CATEGORIES.map(c => c.id), "Campus"])];
   let pending = ids.length;

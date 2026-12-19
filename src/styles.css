@@ -1,4 +1,8 @@
  :root {
+  --studio-bg: #e8e8e6;
+  --studio-card: rgba(255,255,255,0.94);
+  --studio-ink: #2a2a2a;
+  --studio-muted: #6b6b6b;
   --blue: #38c7b1;
   --blue-dark: #168f88;
   --ink: #14303c;
@@ -515,7 +519,7 @@ footer { font-size: 10px; color: #9aa0a6; line-height: 1.5; }
   height: 44px;
   border-radius: 12px;
   border: 1px solid rgba(0,0,0,.08);
-  background: rgba(255,252,245,.96);
+  background: rgba(255,255,255,.94);
   box-shadow: 0 4px 16px rgba(0,0,0,.12);
   display: inline-flex;
   align-items: center;
@@ -603,7 +607,7 @@ footer { font-size: 10px; color: #9aa0a6; line-height: 1.5; }
   gap: 8px;
   padding: 8px 10px;
   border-radius: 14px;
-  background: rgba(255,252,245,.96);
+  background: rgba(255,255,255,.94);
   border: 1px solid var(--line);
   box-shadow: 0 8px 24px rgba(0,0,0,.14);
   align-items: center;

@@ -128,9 +128,9 @@ export default function MapView(props: MapViewProps) {
     (window as any).__uoeMap = map;
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
     // Gentle 3D pitch for product map / 3D map types
-    const start3d = props.basemapId === "uoe-3d" || props.view3d;
+    const start3d = props.basemapId === "studio-3d" || props.view3d === true;
     if (start3d) {
-      map.easeTo({ pitch: 50, bearing: -20, duration: 0 });
+      map.easeTo({ pitch: 58, bearing: -24, duration: 0 });
     }
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 110, unit: "metric" }), "bottom-left");
     map.on("moveend", () => {
@@ -151,7 +151,7 @@ export default function MapView(props: MapViewProps) {
       const m = mapRef.current; if (!m) return;
       const id = propsRef.current.basemapId;
       const raw = id === "satellite";
-      const stackOn = id === "uoe-apple" || id === "hybrid";
+      const stackOn = id === "studio" || id === "studio-3d" || id === "hybrid";
       for (const l of RAW_HIDE) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", raw ? "none" : "visible");
       for (const l of STACK_IDS) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", stackOn ? "visible" : "none");
       // in Hybrid the satellite raster must stay readable: no area washes over it
@@ -274,10 +274,11 @@ export default function MapView(props: MapViewProps) {
       }
 
       // ---- stacked open data (Overture land cover / land use / transport / places + OSM areas)
-      if (!m.getSource("stack-landcover")) {
+      if (!studioMode && !m.getSource("stack-landcover")) {
         const hy = p.basemapId === "hybrid";
+        const studioMode = p.basemapId === "studio" || p.basemapId === "studio-3d";
         const before = "road-labels";
-        const S = (id: string, f: string) => m.addSource(id, { type: "geojson", data: "/data/stack/" + f + ".geojson" });
+        const S = (id: string, f: string) => { if (studioMode) return; if (!m.getSource(id)) m.addSource(id, { type: "geojson", data: "/data/stack/" + f + ".geojson" }); };
         S("stack-landcover", "landcover"); S("stack-landuse", "landuse"); S("stack-osm-areas", "osm-areas");
         S("stack-transport", "transport"); S("stack-places", "places");
         S("stack-canopy", "canopy"); S("stack-contours", "contours");
@@ -335,7 +336,7 @@ export default function MapView(props: MapViewProps) {
       if (!m.getSource("traced-buildings")) {
         const before = "road-labels";
         const vis = p.basemapId === "hybrid" ? "visible" : "none";
-        const TR = (id: string, f: string) => m.addSource(id, { type: "geojson", data: "/data/traced/" + f + ".geojson" });
+        const TR = (id: string, f: string) => { if (studioMode) return; if (!m.getSource(id)) m.addSource(id, { type: "geojson", data: "/data/traced/" + f + ".geojson" }); };
         TR("traced-buildings", "buildings");
         TR("traced-roads", "roads");
         TR("traced-road-lines", "roads-lines");
@@ -457,16 +458,21 @@ export default function MapView(props: MapViewProps) {
         });
         m.addLayer({
           id: "campus-buildings-3d", type: "fill-extrusion", source: "campus-buildings",
-          minzoom: 16, filter: ["==", ["get", "campus"], 1], layout: {},
+          minzoom: 13,
           paint: {
-            "fill-extrusion-color": (th as any).buildingExtrusion || th.campusBuildingFill,
+            "fill-extrusion-color": [
+              "interpolate", ["linear"], ["zoom"],
+              13, "#f7f7f5",
+              16, "#f0f0ee",
+              18, "#ebebe8"
+            ],
             "fill-extrusion-height": [
               "interpolate", ["linear"], ["zoom"],
-              15, 0,
-              16, ["*", ["coalesce", ["get", "levels"], 1], 5],
-              18, ["*", ["coalesce", ["get", "levels"], 1], 9]
+              13, ["*", ["coalesce", ["get", "levels"], 1], 6],
+              15, ["*", ["coalesce", ["get", "levels"], 1], 10],
+              18, ["*", ["coalesce", ["get", "levels"], 1], 16]
             ],
-            "fill-extrusion-opacity": (th as any).flat ? 0 : 0.92,
+            "fill-extrusion-opacity": (th as any).flat ? 0 : 0.96,
             "fill-extrusion-base": 0
           }
         });
@@ -647,6 +653,15 @@ export default function MapView(props: MapViewProps) {
       // Facility names should sit at their curated point coordinates, not be
       // displaced or duplicated by candidate building-footprint labels.
       if (m.getLayer("poi-labels")) m.moveLayer("poi-labels");
+      
+      // Labels must sit above every fill/line (no titles buried under buildings)
+      for (const id of [
+        "campus-building-labels", "poi-labels", "poi-icons", "verified-labels",
+        "road-labels", "campus-path-labels", "stack-places-label", "stack-contours-label"
+      ]) {
+        if (m.getLayer(id)) { try { m.moveLayer(id); } catch { /* ignore */ } }
+      }
+
       applyRaw();
     };
 
@@ -1023,7 +1038,7 @@ export default function MapView(props: MapViewProps) {
     // Otherwise rebuild style (vector canvas <-> raster). Overlays re-added on style.load.
     iconsRef.current = false;
     m.setStyle(buildStyle(b) as any);
-    if (b.id === "uoe-3d") {
+    if (b.id === "studio-3d") {
       m.once("style.load", () => m.easeTo({ pitch: 50, bearing: -18, duration: 600 }));
     } else if (m.getPitch() > 10 && b.id !== "uoe-3d") {
       m.easeTo({ pitch: 0, bearing: 0, duration: 400 });
