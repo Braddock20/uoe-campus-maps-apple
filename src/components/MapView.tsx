@@ -228,6 +228,7 @@ export default function MapView(props: MapViewProps) {
       }
 
       const th = overlayTheme(p.basemapId);
+      const studioMode = p.basemapId === "studio" || p.basemapId === "studio-3d";
 
       if (!m.getSource("roads")) {
         m.addSource("roads", { type: "geojson", data: p.roads });
@@ -276,7 +277,6 @@ export default function MapView(props: MapViewProps) {
       // ---- stacked open data (Overture land cover / land use / transport / places + OSM areas)
       if (!studioMode && !m.getSource("stack-landcover")) {
         const hy = p.basemapId === "hybrid";
-        const studioMode = p.basemapId === "studio" || p.basemapId === "studio-3d";
         const before = "road-labels";
         const S = (id: string, f: string) => { if (studioMode) return; if (!m.getSource(id)) m.addSource(id, { type: "geojson", data: "/data/stack/" + f + ".geojson" }); };
         S("stack-landcover", "landcover"); S("stack-landuse", "landuse"); S("stack-osm-areas", "osm-areas");
