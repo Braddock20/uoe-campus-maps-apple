@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Harvest OpenStreetMap data for an 8km x 8km area around UoE main campus (Chepkoilel).
+"""Harvest OpenStreetMap data for the expanded neighborhood bounds around UoE main campus.
 Uses the official OSM API (api.openstreetmap.org/api/0.6/map) in a tiled grid so no
 single request exceeds the 50k-node limit. Handles 400 "too many nodes" by subdividing.
 Output: chunks/*.osm  (raw XML per chunk)
 """
 import os, sys, time, urllib.request, urllib.error, json
 
-LAT0, LON0 = 0.538191, 35.270637   # SW corner of the 8km x 8km box
+LAT0, LON0 = 0.517831, 35.270637   # SW corner of the camera/data bounds
 LAT1, LON1 = 0.610191, 35.342777   # NE corner
 NX = NY = 6
 UA = "uoe-campus-maps/2.0 (campus data harvest; contact via github Braddock20/uoe-campus-maps)"

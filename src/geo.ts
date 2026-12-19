@@ -44,14 +44,13 @@ export function inBbox(lon: number, lat: number, bbox: number[]): boolean {
 }
 
 /**
- * Two-boundary circular geographical system.
- * Inner = full detail; Outer = visual continuation. Same anchor centre.
+ * The detailed campus datasets and extended 8 km walk-network envelope.
  * Source of truth: /data/map-grid-config.json
  */
 export const INNER_RADIUS_M = 2000.0;
-export const OUTER_RADIUS_M = 2300.0;
-export const MAP_SQUARE_SIDE_M = 4600.0;
-export const COVERAGE_SPAN_KM = 4.6;
+export const OUTER_RADIUS_M = 7700.0;
+export const MAP_SQUARE_SIDE_M = 8000.0;
+export const COVERAGE_SPAN_KM = 8.0;
 
 export const COVERAGE_CENTER: [number, number] = [35.30556, 0.577198];
 export const ANCHOR_BUILDING = {
@@ -61,16 +60,16 @@ export const ANCHOR_BUILDING = {
   lon: 35.30556,
 };
 
-/** Bounding box of outer circle — MapLibre maxBounds (rectangular envelope). */
+/** Bounds of the full OSM harvest area, including paths outside the campus. */
 export const COVERAGE_BOUNDS: [[number, number], [number, number]] = [
-  [35.284897700011385, 0.5565367484652511],
-  [35.326222299988615, 0.597859251534749],
+  [35.270637, 0.517831],
+  [35.342777, 0.610191],
 ];
 
 export const CAMERA = {
   center: COVERAGE_CENTER as [number, number],
-  initialZoom: 13.4,
-  minZoom: 12.8,
+  initialZoom: 12.4,
+  minZoom: 11.5,
   maxZoom: 20,
 };
 

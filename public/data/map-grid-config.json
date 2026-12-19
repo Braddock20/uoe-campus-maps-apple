@@ -550,21 +550,21 @@
       35.30556,
       0.577198
     ],
-    "initial_zoom": 13.4,
-    "min_zoom": 12.8,
+    "initial_zoom": 12.4,
+    "min_zoom": 11.5,
     "max_zoom": 20,
     "max_bounds": [
       [
-        35.284897700011385,
-        0.5565367484652511
+        35.270637,
+        0.517831
       ],
       [
-        35.326222299988615,
-        0.597859251534749
+        35.342777,
+        0.610191
       ]
     ],
     "restrict_center_to_outer": true,
-    "outer_radius_m": 2300.0
+    "outer_radius_m": 7700.0
   },
   "styles": [
     "standard",
@@ -588,15 +588,15 @@
       }
     },
     "outer": {
-      "radius_m": 2300.0,
+      "radius_m": 7700.0,
       "role": "visual_continuation",
       "margin_m": 300.0,
-      "description": "Satellite + major roads + sparse landmarks; no dense building load intent",
+      "description": "Expanded neighborhood walk network; campus building detail remains densest in the inner area",
       "bbox": {
-        "west": 35.284897700011385,
-        "south": 0.5565367484652511,
-        "east": 35.326222299988615,
-        "north": 0.597859251534749
+        "west": 35.270637,
+        "south": 0.517831,
+        "east": 35.342777,
+        "north": 0.610191
       }
     },
     "transition_m": 80.0,

@@ -8,7 +8,8 @@ import json, os, subprocess, sys, time, urllib.request, urllib.parse
 from shapely.geometry import shape, mapping, box
 import shapely
 
-W, S, E, N = 35.280, 0.550, 35.331, 0.605
+# Match the expanded camera envelope so new data refreshes cover existing paths.
+W, S, E, N = 35.270637, 0.517831, 35.342777, 0.610191
 BBOX = f"{W},{S},{E},{N}"
 OUT = "public/data/stack"
 TMP = "/tmp/stack"
@@ -34,8 +35,8 @@ def write(name, feats):
     note(f"{name}: {len(feats)} features, {os.path.getsize(path)//1024} KB")
 
 def clean(geom, tol):
-    g = shape(geom)
-    if g.is_empty or not g.intersects(CLIP): return None
+    g = shape(geom).intersection(CLIP)
+    if g.is_empty: return None
     if tol: g = g.simplify(tol, preserve_topology=True)
     g = shapely.set_precision(g, 1e-6)
     return None if g.is_empty else mapping(g)
@@ -91,7 +92,7 @@ Q = f"""[out:json][timeout:120];
  way["natural"~"wood|scrub|water|wetland|grassland|bare_rock|sand"]({bb});
  way["waterway"]({bb});
  way["man_made"~"pier|bridge|embankment|wastewater_plant|water_tower|tower"]({bb});
- way["highway"~"track|path|footway|steps|cycleway|pedestrian|service"]({bb});
+ way["highway"~"track|path|footway|steps|cycleway|pedestrian|service|living_street|residential|unclassified|tertiary|secondary"]({bb});
 );
 out geom;"""
 elems = None

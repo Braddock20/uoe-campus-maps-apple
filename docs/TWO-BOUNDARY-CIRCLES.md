@@ -1,21 +1,25 @@
-# Two-boundary circular geographical system
+# Campus detail and neighborhood coverage
 
 ## Anchor
 UoE Clinic / Dispensary — `0.577198°N, 35.305560°E`  
-Shared centre of both circles. Configurable in `/data/map-grid-config.json`.
+Anchor for the campus full-detail radius and surrounding neighborhood map.
+Configurable in `/data/map-grid-config.json`.
 
 ## Boundaries
 | Zone | Radius | Role |
 |------|--------|------|
 | **Inner** | **2000 m** | Full detail: buildings, paths, POIs, search, verified facilities |
-| **Outer** | **2300 m** | Visual continuation: satellite + major roads + sparse landmarks |
+| **Outer** | **7700 m** | Camera-center limit includes all currently bundled walkable line geometry |
 
-Campus property max extent from anchor ≈ 900 m → **fits inside inner circle**.
+The map camera envelope is west `35.270637`, south `0.517831`, east
+`35.342777`, north `0.610191`. This exposes the currently bundled path
+geometry, including features extending beyond the earlier OSM query bounds;
+building and verified facility coverage remains denser inside the inner radius.
 
 ## Behaviour
 - No hard production circle lines (dev overlay: `window.__uoeShowBounds = true` then reload layers).
-- MapLibre `maxBounds` = outer circle envelope; centre soft-clamped to outer radius.
-- Outer-zone buildings drawn at lower opacity; paths restricted to inner zone.
+- MapLibre `maxBounds` covers the available neighborhood data; centre is soft-clamped to 7.7 km.
+- Paths are loaded across the available neighborhood dataset, not restricted to the campus polygon.
 - Themes (satellite, streets, etc.) do not change boundary geometry.
 
 ## Admin

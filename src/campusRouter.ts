@@ -11,6 +11,7 @@
  *  - geometry always starts exactly at `from` and ends exactly at `to`.
  */
 import type { Route, RouteStep } from "./types";
+import { COVERAGE_BOUNDS } from "./geo";
 
 type Pt = [number, number]; // [lon, lat]
 
@@ -21,10 +22,10 @@ const KY = 110574;
 const toXY = (p: Pt): Pt => [(p[0] - LON0) * KX, (p[1] - LAT0) * KY];
 const toLL = (x: number, y: number): Pt => [x / KX + LON0, y / KY + LAT0];
 
-/** The area covered by the map data (all stacked layers). */
-const BOUNDS = { minLon: 35.2800, maxLon: 35.3310, minLat: 0.5500, maxLat: 0.6050 };
+/** Keep local routing enabled throughout the same envelope as the map camera. */
+const [[MIN_LON, MIN_LAT], [MAX_LON, MAX_LAT]] = COVERAGE_BOUNDS;
 export function nearCampus(lon: number, lat: number): boolean {
-  return lon >= BOUNDS.minLon && lon <= BOUNDS.maxLon && lat >= BOUNDS.minLat && lat <= BOUNDS.maxLat;
+  return lon >= MIN_LON && lon <= MAX_LON && lat >= MIN_LAT && lat <= MAX_LAT;
 }
 
 export function distM(a: Pt, b: Pt): number {

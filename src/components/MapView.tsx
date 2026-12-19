@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import maplibregl, { Map, Marker, GeoJSONSource } from "maplibre-gl";
 import type { Area, GpsState, Poi, Route } from "../types";
 import { BASEMAPS, buildStyle, loadPoiIcons, poiIconExpression, slug, overlayTheme } from "../mapStyle";
-import { bboxOf, clampCenterToOuter } from "../geo";
+import { bboxOf, clampCenterToOuter, COVERAGE_BOUNDS } from "../geo";
 
 export interface MapViewProps {
   pois: Poi[];
@@ -110,17 +110,14 @@ export default function MapView(props: MapViewProps) {
       container: node.current,
       style: buildStyle(basemap),
       center: [35.30556, 0.577198],
-      zoom: 15.2,
-      minZoom: 12.5,
+      zoom: 12.4,
+      minZoom: 11.5,
       maxZoom: 20,
       maxPitch: 85,
       pitchWithRotate: true,
       dragRotate: true,
       touchPitch: true,
-      maxBounds: [
-        [35.284897700011385, 0.5565367484652511],
-        [35.326222299988615, 0.597859251534749],
-      ],
+      maxBounds: COVERAGE_BOUNDS,
       attributionControl: { compact: false },
       cooperativeGestures: false,
       doubleClickZoom: true

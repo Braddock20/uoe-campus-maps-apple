@@ -5,21 +5,19 @@
 **Location:** University of Eldoret main campus, Chepkoilel, Kenya  
 **Purpose:** Resolve scope/name/path discrepancies without inventing facility positions or copying proprietary map data.
 
-## 1. Exact configured coverage
+## 1. Map coverage and source data
 
-The map's source of truth is `src/geo.ts` and `public/data/map-grid-config.json`:
+The detailed campus boundary remains the inner area, while the camera exposes the currently bundled walking network. The source of truth is `src/geo.ts`, `public/data/map-grid-config.json`, and the data-refresh scripts:
 
 - **Anchor:** `0.577198 N, 35.305560 E` (labelled UoE Clinic / Dispensary in the project; an app anchor, not an official surveyed point).
-- **Inner full-detail radius:** 2,000 m.
-- **Outer map radius:** 2,300 m.
-- **Outer camera-envelope bounds (WGS84):** west `35.2848977000`, south `0.5565367485`, east `35.3262223000`, north `0.5978592515`.
-- **Envelope size:** approximately 4.6 km × 4.6 km. The actual intended boundary is circular (2.3 km radius); the rectangular coordinates are the camera's maximum bounding envelope, not a claim that every corner is inside the circle.
-- **Inner full-detail envelope:** west `35.2875927826`, south `0.5592316943`, east `35.3235272174`, north `0.5951643057`.
-- **Map zoom:** 12.8–20. The viewport may display less than the full envelope at any given time.
+- **Inner full-detail radius:** 2,000 m around campus.
+- **Camera bounds (WGS84):** west `35.270637`, south `0.517831`, east `35.342777`, north `0.610191`.
+- **Refresh bounds:** OSM/Open data refresh now uses the camera bounds; older bundled line features extend south of the previous harvest box.
+- **Map zoom:** 11.5–20. Building footprints remain concentrated within the previous campus-focused boundary.
 
-Several older README/status strings called this an **8 km × 8 km** map. That describes neither the current visible envelope nor its active inner/outer circles. Those user-facing claims were corrected. Some source harvests and data files extend beyond the visible envelope; a wider source extract does not expand the configured map coverage.
+Earlier versions locked the camera to a 2.3 km radius even though some bundled paths extend much farther. The camera and future OSM refresh now expose/use the expanded bounds; separately sourced building data is still campus-focused.
 
-For context, OpenStreetMap's campus-area object is way `171569878`; current map-derived bounds are broader than the university's mapped campus perimeter, so the campus polygon should not be confused with the app's 2.3 km-radius neighborhood coverage.
+For context, OpenStreetMap's campus-area object is way `171569878`; the neighborhood extent is intentionally broader than the university campus perimeter.
 
 ## 2. Bundled data snapshot
 
@@ -28,7 +26,7 @@ Counts are from the checked-out project files, not claims of ground-truth comple
 | Layer | Bundled count | Important limitation |
 |---|---:|---|
 | Building polygons (`campus-buildings.geojson`) | 5,559 | Mixed detected/OSM footprints; detection sources do not supply real building names. |
-| Campus path features (`campus-paths.geojson`) | 38 | Several OSM and hand-digitized line segments; not a fully surveyed walkability network. |
+| Merged walkable lines (`all-paths.geojson`) | 81 at the last bundled snapshot | Multiple OSM/open-data line datasets; not a fully surveyed walkability network. The refresh workflow now queries the expanded camera bounds. |
 | Road features (`roads.geojson`) | 178 | Separate stacked transport overlay contains 1,089 features. |
 | Static POIs (`pois.json`) | 56 | Includes OSM-derived, curated, and Google Maps comparison records with different confidence levels. |
 | Official campus units | 39 | Names are known; building assignments/coordinates are not published in the project sources. |
@@ -42,7 +40,7 @@ The app's local pedestrian graph is fragmented: the current path data produced 1
 2. **Gate C footprint misuse:** the name `Gate C` was attached to a polygon whose source is Google Open Buildings (a footprint-detection dataset, not a naming source) and whose centroid was about 55 m from the project's Gate C POI. The footprint remains, but its unsupported `Gate C` name/label was removed. The separate Gate C POI remains.
 3. **Gate C confidence:** the Gate C point remains visible at its existing candidate location, but is now marked unverified in the static data and forced unverified if the Worker API returns it as verified.
 4. **False verification defaults:** bundled POIs lacking a `verified: true` value are no longer silently promoted to verified.
-5. **Stale scope wording:** the README and in-app data-status text now state the configured 2.0/2.3 km radii and the 4.6 km-wide outer envelope, and distinguish map extent from source-data harvest extent.
+5. **Path extent:** the previous camera clipped path data collected outside the campus. The camera and OSM/open data refresh now follow the expanded neighborhood bounds and include walkable street classes.
 
 ## 4. Build and browser QA
 

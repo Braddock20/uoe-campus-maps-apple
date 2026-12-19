@@ -37,8 +37,8 @@ OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SCOPES = {
     # Main campus + immediate surroundings, traced at 0.3 m/px.
     "campus": (35.2995, 0.5705, 35.3115, 0.5840),
-    # The whole 8 km x 8 km map square, traced at 0.6 m/px.
-    "town": (35.2876, 0.5592, 35.3235, 0.5952),
+    # Expanded camera envelope, traced at 0.6 m/px.
+    "town": (35.270637, 0.517831, 35.342777, 0.610191),
 }
 
 CLASSES = ("buildings", "roads", "footpaths", "vegetation", "bare", "water")

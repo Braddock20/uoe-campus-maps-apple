@@ -1,12 +1,11 @@
 # UoE Campus Maps
 
  An interactive, Apple Maps-style map for the **University of Eldoret** and the
-town around it. Its configured outer coverage is a **2.3 km radius** around
-`0.577198 N, 35.305560 E` (the clinic/dispensary anchor), with a **2.0 km
-full-detail radius** and a 4.6 km-wide rectangular camera envelope. The app
-zooms from that wide view down to mapped buildings and footpaths. The underlying
-harvest can extend beyond the visible camera extent; that does not enlarge the
-map's configured coverage.
+town around it. Its detailed campus coverage is centered on
+`0.577198 N, 35.305560 E` (the clinic/dispensary anchor), with an expanded
+neighborhood camera envelope covering all bundled walking paths. Building
+footprints and verified campus layers are densest within the inner 2 km; map
+detail outside that area depends on available neighborhood data.
 
 | | |
 |---|---|
@@ -38,15 +37,17 @@ map's configured coverage.
 
 ### 3D view and data limits
 
-The 3D view uses all 5,559 bundled building footprints and 81 unique walkable
-lines compiled from the campus, OSM, transport, and roads datasets by
+The 3D view uses all 5,559 bundled building footprints and walkable lines
+compiled from the campus, OSM, transport, and roads datasets by
 `rust/path-data`. Paths and the live route are ordered at ground level; extruded
 buildings occlude them where a building lies between the camera and the ground.
 Footprints do not include surveyed heights, so buildings use a consistent
 3.4 m single-storey estimate unless a height or storey attribute is present.
 The project does not include a digital elevation model, so the ground itself
-is flat rather than terrain-conforming. Use the **3D**, **Walk**, **Top**, and
-rotate controls to change the camera; drag/touch rotation remains available.
+is flat rather than terrain-conforming. Only paths present in downloaded data
+can render; unsurveyed footpaths must be collected from open map sources or by
+field survey. Use the **3D**, **Walk**, **Top**, and rotate controls to change
+the camera; drag/touch rotation remains available.
 
 The migration to Rust is underway, not yet complete: path-dataset compilation
 and its CI tests are Rust; the interactive UI, API worker, Android shell, and
@@ -85,7 +86,7 @@ seconds indoors or from a cold start - so the button looked broken.
 
 | Layer | Source | Status |
 |---|---|---|
-| Roads, buildings, footpaths, boundaries, POIs | OpenStreetMap (ODbL), plus separately attributed open footprint layers | Map view is bounded by the configured 2.3 km outer radius; see the coverage audit |
+| Roads, buildings, footpaths, boundaries, POIs | OpenStreetMap (ODbL), plus separately attributed open footprint layers | Camera includes the bundled path extents; building coverage remains densest around campus |
 | Neighbourhood labels | OpenStreetMap | Chepkoilel, Kimumu, Hawaii, Califonia, Marura, Kiplombe, Soy |
 | Official Schools and Departments | uoeld.ac.ke | 8 Schools + 31 Departments, **authoritative names, no published positions** |
 | Basemap tiles | OpenStreetMap / CyclOSM / OpenTopoMap | Free, no key, no account |
@@ -142,7 +143,7 @@ imagery stays readable underneath.
 ## Data pipeline
 
 ```bash
-python3 scripts/harvest_osm.py          # OSM API -> data-cache/chunks/*.osm  (8 km x 8 km grid)
+python3 scripts/harvest_osm.py          # OSM API -> data-cache/chunks/*.osm (expanded neighborhood grid)
 python3 scripts/build_dataset.py        # chunks -> public/data/*.geojson + *.json
 python3 scripts/build_survey_worksheet.py   # datasets -> public/data/survey-worksheet.csv
 cd worker && node seed.mjs              # public/data -> D1 via the Worker API

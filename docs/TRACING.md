@@ -23,7 +23,7 @@ every line and polygon comes out of the raster.
 Two scopes are traced, and the detailed one wins where they overlap:
 
 * **campus** - `35.2995,0.5705 -> 35.3115,0.5840` at **z19** (0.30 m/px)
-* **town** - the whole 8 km map square at **z18** (0.60 m/px)
+* **town** - the expanded neighborhood camera envelope at **z18** (0.60 m/px)
 
 ## Pipeline
 
