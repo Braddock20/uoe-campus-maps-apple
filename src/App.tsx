@@ -89,7 +89,7 @@ export default function App() {
       setAreas(a);
       const [b, pa, r, bd, sp, vg] = await Promise.all([
         fetch("/data/campus-buildings.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
-        fetch("/data/campus-paths.geojson").then(x => x.json()).catch(() => EMPTY_GEO), // paths
+        fetch("/data/all-paths.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
         fetch("/data/roads.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
         fetch("/data/campus-boundary.geojson").then(x => x.json()).catch(() => EMPTY_GEO),
         fetch("/data/campus-sports.geojson").then(x => x.json()).catch(() => EMPTY_GEO),

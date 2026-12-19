@@ -12,6 +12,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p uoe-path-data
       - run: npm ci
       - run: npm run build
       - name: Deploy

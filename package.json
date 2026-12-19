@@ -4,7 +4,10 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "predev": "cargo run --locked --release --manifest-path rust/Cargo.toml -p uoe-path-data -- .",
     "dev": "vite --host 0.0.0.0",
+    "prebuild": "cargo run --locked --release --manifest-path rust/Cargo.toml -p uoe-path-data -- .",
+    "test:paths": "cargo test --locked --manifest-path rust/Cargo.toml -p uoe-path-data",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0"
   },

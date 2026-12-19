@@ -13,7 +13,7 @@ map's configured coverage.
 | **App** | https://uoe-campus-maps-apple.pages.dev |
 | **API** | https://uoe-campus-api.talesapi.workers.dev |
 | **Repository** | https://github.com/Braddock20/uoe-campus-maps-apple |
-| **Stack** | React 19 + MapLibre GL JS 5 + TypeScript + Vite, Cloudflare Pages, Cloudflare Worker, Cloudflare D1 |
+| **Stack** | React 19 + MapLibre GL JS 5 + TypeScript + Vite, Rust path-data compiler, Cloudflare Pages, Cloudflare Worker, Cloudflare D1 |
 
 ## What it does
 
@@ -38,14 +38,20 @@ map's configured coverage.
 
 ### 3D view and data limits
 
-The 3D view uses all 5,559 bundled building footprints and the mapped campus
-footpath lines. Paths and the live route are ordered at ground level; extruded
+The 3D view uses all 5,559 bundled building footprints and 81 unique walkable
+lines compiled from the campus, OSM, transport, and roads datasets by
+`rust/path-data`. Paths and the live route are ordered at ground level; extruded
 buildings occlude them where a building lies between the camera and the ground.
 Footprints do not include surveyed heights, so buildings use a consistent
 3.4 m single-storey estimate unless a height or storey attribute is present.
 The project does not include a digital elevation model, so the ground itself
 is flat rather than terrain-conforming. Use the **3D**, **Walk**, **Top**, and
 rotate controls to change the camera; drag/touch rotation remains available.
+
+The migration to Rust is underway, not yet complete: path-dataset compilation
+and its CI tests are Rust; the interactive UI, API worker, Android shell, and
+remaining survey/data scripts are still on their existing stacks so they can be
+migrated without dropping working app capabilities.
 
 ## Architecture
 

@@ -1,0 +1,3 @@
+[workspace]
+members = ["path-data"]
+resolver = "3"
