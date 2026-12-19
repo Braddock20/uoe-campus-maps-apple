@@ -155,8 +155,12 @@ export default function MapView(props: MapViewProps) {
       const m = mapRef.current; if (!m) return;
       const id = propsRef.current.basemapId;
       const raw = id === "satellite";
+      const solid3d = id === "studio-3d" || id === "uoe-3d";
       const stackOn = id === "studio" || id === "studio-3d" || id === "hybrid";
-      for (const l of RAW_HIDE) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", raw ? "none" : "visible");
+      for (const l of RAW_HIDE) if (m.getLayer(l)) {
+        const hidden = raw || (solid3d && ["other-buildings-fill", "campus-buildings-fill"].includes(l));
+        m.setLayoutProperty(l, "visibility", hidden ? "none" : "visible");
+      }
       for (const l of STACK_IDS) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", stackOn ? "visible" : "none");
       // in Hybrid the satellite raster must stay readable: no area washes over it
       for (const l of STACK_FILL_IDS) if (m.getLayer(l)) m.setLayoutProperty(l, "visibility", stackOn && id !== "hybrid" ? "visible" : "none");
@@ -337,7 +341,7 @@ export default function MapView(props: MapViewProps) {
       }
 
       // ---- traced satellite layers (vectorised from the Esri imagery itself)
-      if (!m.getSource("traced-buildings")) {
+      if (!studioMode && !m.getSource("traced-buildings")) {
         const before = "road-labels";
         const vis = p.basemapId === "hybrid" ? "visible" : "none";
         const TR = (id: string, f: string) => { if (studioMode) return; if (!m.getSource(id)) m.addSource(id, { type: "geojson", data: "/data/traced/" + f + ".geojson" }); };
@@ -848,8 +852,14 @@ export default function MapView(props: MapViewProps) {
                       "other-buildings-fill", "other-buildings-line", "verified-fill", "verified-line", "verified-labels",
                       "campus-vegetation-fill", "campus-sports-fill", "campus-sports-line",
                       "poi-icons", "poi-labels"];
+    const is3d = p.basemapId === "studio-3d" || p.basemapId === "uoe-3d";
     for (const id of campusIds) {
       if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", pathsOnly ? "none" : (p.showCampus ? "visible" : "none"));
+    }
+    if (is3d || pathsOnly || !p.showCampus) {
+      for (const id of ["campus-buildings-fill", "other-buildings-fill"]) {
+        if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "none");
+      }
     }
     // Paths always visible in paths-only mode (bright for gap-filling)
     for (const id of ["campus-path-case", "campus-path-lines", "campus-path-labels", "draft-path-line", "draft-path-points", "edit-vertices-line", "edit-vertices-points"]) {
@@ -1075,12 +1085,12 @@ export default function MapView(props: MapViewProps) {
     }
     // Otherwise rebuild style (vector canvas <-> raster). Overlays re-added on style.load.
     iconsRef.current = false;
-    m.setStyle(buildStyle(b) as any);
     if (b.id === "studio-3d") {
       m.once("style.load", () => m.easeTo({ pitch: 50, bearing: -18, duration: 600 }));
     } else if (m.getPitch() > 10 && b.id !== "uoe-3d") {
       m.easeTo({ pitch: 0, bearing: 0, duration: 400 });
     }
+    m.setStyle(buildStyle(b) as any);
   }, [props.basemapId]);
 
   return <div ref={node} className="map-canvas" data-testid="map-canvas" />;
