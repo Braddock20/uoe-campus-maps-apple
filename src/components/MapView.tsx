@@ -90,9 +90,6 @@ function applyRouteToMap(m: Map, route: { geometry: [number, number][] } | null)
   if (m.getLayer("active-route-line")) {
     try { m.setPaintProperty("active-route-line", "line-gradient", routeGradient(lengthM(smooth))); } catch { /* ignore */ }
   }
-  for (const id of ["active-route-casing", "active-route-line"]) {
-    if (m.getLayer(id)) try { m.moveLayer(id); } catch { /* ignore */ }
-  }
 }
 
 export default function MapView(props: MapViewProps) {
@@ -468,17 +465,13 @@ export default function MapView(props: MapViewProps) {
           id: "campus-buildings-3d", type: "fill-extrusion", source: "campus-buildings",
           minzoom: 13,
           paint: {
-            "fill-extrusion-color": [
-              "interpolate", ["linear"], ["zoom"],
-              13, "#f7f7f5",
-              16, "#f0f0ee",
-              18, "#ebebe8"
-            ],
+            "fill-extrusion-color": th.buildingExtrusion,
+            "fill-extrusion-vertical-gradient": true,
             "fill-extrusion-height": [
-              "interpolate", ["linear"], ["zoom"],
-              13, ["*", ["coalesce", ["get", "levels"], 1], 6],
-              15, ["*", ["coalesce", ["get", "levels"], 1], 10],
-              18, ["*", ["coalesce", ["get", "levels"], 1], 16]
+              "case",
+              ["has", "height"],
+              ["to-number", ["get", "height"], 3.4],
+              ["*", ["max", 1, ["to-number", ["get", "levels"], 1]], 3.4]
             ],
             "fill-extrusion-opacity": (th as any).flat ? 0 : 0.96,
             "fill-extrusion-base": 0
@@ -572,8 +565,8 @@ export default function MapView(props: MapViewProps) {
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
             "line-color": (th as any).pathCase || "#a8a39b",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 13, 3.2, 17, 7],
-            "line-opacity": 0.9
+            "line-width": ["interpolate", ["linear"], ["zoom"], 13, 4, 15, 5.5, 17, 8, 19, 12, 20, 15],
+            "line-opacity": 0.94
           }
         });
         m.addLayer({
@@ -581,8 +574,8 @@ export default function MapView(props: MapViewProps) {
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
             "line-color": th.path,
-            "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.8, 17, 4.2],
-            "line-opacity": 0.98,
+            "line-width": ["interpolate", ["linear"], ["zoom"], 13, 2, 15, 3.2, 17, 5.5, 19, 9, 20, 11],
+            "line-opacity": 1,
             ...((th as any).pathDash ? { "line-dasharray": [2, 1.4] } : {})
           }
         });
@@ -640,18 +633,17 @@ export default function MapView(props: MapViewProps) {
           id: "active-route-casing", type: "line", source: "active-route",
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
-            "line-color": "rgba(20,20,25,0.30)",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 11, 5, 14, 8, 17, 12.5, 19, 19],
-            "line-blur": 3.5,
-            "line-translate": [0, 2]
+            "line-color": "#f8f8f6",
+            "line-width": ["interpolate", ["linear"], ["zoom"], 11, 4, 14, 6, 17, 8, 19, 10],
+            "line-opacity": 0.96
           }
         });
-        // the thread: orange stem at the puck → near-black → lighter, fading but never vanishing at the pin
+        // Keep the navigation thread narrow and on the ground, with direction running from the GPS fix to the destination.
         m.addLayer({
           id: "active-route-line", type: "line", source: "active-route",
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
-            "line-width": ["interpolate", ["linear"], ["zoom"], 11, 3, 14, 5, 17, 8.5, 19, 14],
+            "line-width": ["interpolate", ["linear"], ["zoom"], 11, 2, 14, 3, 17, 4.5, 19, 6],
             "line-opacity": 1,
             "line-gradient": routeGradient(100) as any
           }
@@ -672,11 +664,11 @@ export default function MapView(props: MapViewProps) {
         "traced-road-case", "traced-road-line", "traced-footpath-line",
         "road-case", "road-network", "campus-path-case", "campus-path-lines",
         "stack-transport-case", "stack-transport-fill", "stack-transport-walk",
+        "active-route-casing", "active-route-line",
         "other-buildings-fill", "other-buildings-line",
         "campus-buildings-fill", "campus-buildings-line", "traced-building-fill", "traced-building-line",
         "campus-buildings-3d",
         "verified-fill", "verified-line",
-        "active-route-casing", "active-route-line",
         "poi-icons", "stack-places-dot",
         "campus-building-labels", "poi-labels", "verified-labels",
         "road-labels", "campus-path-labels", "stack-places-label", "stack-contours-label"
@@ -694,13 +686,6 @@ export default function MapView(props: MapViewProps) {
       if (m.getLayer("campus-buildings-3d")) {
         try {
           m.setPaintProperty("campus-buildings-3d", "fill-extrusion-opacity", solid3d ? 1 : 0);
-          // Soft top-light shading via slightly darker walls at distance (MapLibre vertical gradient)
-          m.setPaintProperty("campus-buildings-3d", "fill-extrusion-color", [
-            "interpolate", ["linear"], ["get", "levels"],
-            1, "#f4f4f2",
-            3, "#ecece8",
-            6, "#e2e2de"
-          ]);
         } catch { /* ignore */ }
       }
 
@@ -1086,7 +1071,11 @@ export default function MapView(props: MapViewProps) {
     // Otherwise rebuild style (vector canvas <-> raster). Overlays re-added on style.load.
     iconsRef.current = false;
     if (b.id === "studio-3d") {
-      m.once("style.load", () => m.easeTo({ pitch: 50, bearing: -18, duration: 600 }));
+      m.once("style.load", () => {
+        if (m.getPitch() < 5) {
+          m.easeTo({ pitch: 50, bearing: -18, zoom: Math.max(m.getZoom(), 16.2), duration: 600 });
+        }
+      });
     } else if (m.getPitch() > 10 && b.id !== "uoe-3d") {
       m.easeTo({ pitch: 0, bearing: 0, duration: 400 });
     }

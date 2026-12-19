@@ -30,8 +30,22 @@ map's configured coverage.
 - **Working GPS** - a robust geolocation controller (see below).
 - **Real navigation** - walking, cycling and driving routes with
   turn-by-turn steps, distance and time, from your live GPS position.
+- **Grounded 3D campus view** - solid white building extrusions, visible
+  ground-level paths and a route thread that is occluded by buildings rather
+  than drawn across roofs.
 - **Data collection workflow** - "Add a missing place" writes into the app
   database; a field-survey worksheet lists everything still unmapped.
+
+### 3D view and data limits
+
+The 3D view uses all 5,559 bundled building footprints and the mapped campus
+footpath lines. Paths and the live route are ordered at ground level; extruded
+buildings occlude them where a building lies between the camera and the ground.
+Footprints do not include surveyed heights, so buildings use a consistent
+3.4 m single-storey estimate unless a height or storey attribute is present.
+The project does not include a digital elevation model, so the ground itself
+is flat rather than terrain-conforming. Use the **3D**, **Walk**, **Top**, and
+rotate controls to change the camera; drag/touch rotation remains available.
 
 ## Architecture
 

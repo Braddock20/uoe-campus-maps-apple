@@ -289,6 +289,23 @@ export default function App() {
     });
   }, []);
 
+  const set3dCamera = (pitch: number, zoom?: number) => {
+    const map = mapGet();
+    if (!map) return;
+    const move = () => map.easeTo({
+      pitch,
+      bearing: map.getBearing() || -28,
+      ...(zoom === undefined ? {} : { zoom: Math.max(map.getZoom(), zoom) }),
+      duration: 550,
+    });
+    if (basemapId !== "studio-3d") {
+      map.once("style.load", move);
+      setBasemapId("studio-3d");
+    } else {
+      move();
+    }
+  };
+
   
   const persistUserPaths = useCallback((next: PathCollection) => {
     setUserPaths(next);
@@ -645,14 +662,10 @@ export default function App() {
           m.easeTo({ pitch: 0, bearing: 0, duration: 500 });
         }}>Top</button>
         <button type="button" title="Angled 3D" onClick={() => {
-          setBasemapId("studio-3d");
-          const m = mapGet(); if (!m) return;
-          m.easeTo({ pitch: 58, bearing: m.getBearing() || -28, duration: 550 });
+          set3dCamera(56, 16.2);
         }}>3D</button>
         <button type="button" title="Street-level tilt" onClick={() => {
-          setBasemapId("studio-3d");
-          const m = mapGet(); if (!m) return;
-          m.easeTo({ pitch: 78, bearing: m.getBearing() || -20, zoom: Math.max(m.getZoom(), 17.2), duration: 550 });
+          set3dCamera(68, 17);
         }}>Walk</button>
         <button type="button" title="Top-down aerial" onClick={() => {
           setBasemapId("studio");
