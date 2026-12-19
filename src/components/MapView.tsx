@@ -113,9 +113,13 @@ export default function MapView(props: MapViewProps) {
       container: node.current,
       style: buildStyle(basemap),
       center: [35.30556, 0.577198],
-      zoom: 13.4,
-      minZoom: 12.8,
+      zoom: 15.2,
+      minZoom: 12.5,
       maxZoom: 20,
+      maxPitch: 85,
+      pitchWithRotate: true,
+      dragRotate: true,
+      touchPitch: true,
       maxBounds: [
         [35.284897700011385, 0.5565367484652511],
         [35.326222299988615, 0.597859251534749],
@@ -126,11 +130,11 @@ export default function MapView(props: MapViewProps) {
     });
     mapRef.current = map;
     (window as any).__uoeMap = map;
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
-    // Gentle 3D pitch for product map / 3D map types
+    // Compass + zoom + pitch handle — full free look
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showCompass: true }), "bottom-right");
     const start3d = props.basemapId === "studio-3d" || props.view3d === true;
     if (start3d) {
-      map.easeTo({ pitch: 58, bearing: -24, duration: 0 });
+      map.easeTo({ pitch: 62, bearing: -28, duration: 0 });
     }
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 110, unit: "metric" }), "bottom-left");
     map.on("moveend", () => {
@@ -654,12 +658,46 @@ export default function MapView(props: MapViewProps) {
       // displaced or duplicated by candidate building-footprint labels.
       if (m.getLayer("poi-labels")) m.moveLayer("poi-labels");
       
-      // Labels must sit above every fill/line (no titles buried under buildings)
-      for (const id of [
-        "campus-building-labels", "poi-labels", "poi-icons", "verified-labels",
+
+      // REALITY STACK ORDER
+      // ground (veg/sports) → paths & roads on the ground → solid buildings → labels in air
+      const groundFirst = [
+        "stack-landcover-fill", "stack-landuse-fill", "stack-osm-areas-fill",
+        "stack-canopy-fill", "traced-vegetation-fill", "campus-vegetation-fill",
+        "campus-sports-fill", "campus-sports-line", "traced-footpath-fill",
+        "traced-road-case", "traced-road-line", "traced-footpath-line",
+        "road-case", "road-network", "campus-path-case", "campus-path-lines",
+        "stack-transport-case", "stack-transport-fill", "stack-transport-walk",
+        "other-buildings-fill", "other-buildings-line",
+        "campus-buildings-fill", "campus-buildings-line", "traced-building-fill", "traced-building-line",
+        "campus-buildings-3d",
+        "verified-fill", "verified-line",
+        "active-route-casing", "active-route-line",
+        "poi-icons", "stack-places-dot",
+        "campus-building-labels", "poi-labels", "verified-labels",
         "road-labels", "campus-path-labels", "stack-places-label", "stack-contours-label"
-      ]) {
+      ];
+      for (const id of groundFirst) {
         if (m.getLayer(id)) { try { m.moveLayer(id); } catch { /* ignore */ } }
+      }
+      // Solid buildings: when 3D is on, hide flat fills so you cannot see through massing
+      const solid3d = !(th as any).flat;
+      for (const id of ["campus-buildings-fill", "other-buildings-fill", "traced-building-fill"]) {
+        if (m.getLayer(id)) {
+          try { m.setLayoutProperty(id, "visibility", solid3d ? "none" : "visible"); } catch { /* ignore */ }
+        }
+      }
+      if (m.getLayer("campus-buildings-3d")) {
+        try {
+          m.setPaintProperty("campus-buildings-3d", "fill-extrusion-opacity", solid3d ? 1 : 0);
+          // Soft top-light shading via slightly darker walls at distance (MapLibre vertical gradient)
+          m.setPaintProperty("campus-buildings-3d", "fill-extrusion-color", [
+            "interpolate", ["linear"], ["get", "levels"],
+            1, "#f4f4f2",
+            3, "#ecece8",
+            6, "#e2e2de"
+          ]);
+        } catch { /* ignore */ }
       }
 
       applyRaw();

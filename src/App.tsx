@@ -638,6 +638,37 @@ export default function App() {
       <button type="button" className="menu-fab" onClick={() => setMenuOpen(true)} aria-label="Open menu" data-testid="menu-button">
         ☰
       </button>
+      
+      <div className="view-angle-bar" aria-label="View angle">
+        <button type="button" title="Top-down aerial" onClick={() => {
+          const m = mapGet(); if (!m) return;
+          m.easeTo({ pitch: 0, bearing: 0, duration: 500 });
+        }}>Top</button>
+        <button type="button" title="Angled 3D" onClick={() => {
+          setBasemapId("studio-3d");
+          const m = mapGet(); if (!m) return;
+          m.easeTo({ pitch: 58, bearing: m.getBearing() || -28, duration: 550 });
+        }}>3D</button>
+        <button type="button" title="Street-level tilt" onClick={() => {
+          setBasemapId("studio-3d");
+          const m = mapGet(); if (!m) return;
+          m.easeTo({ pitch: 78, bearing: m.getBearing() || -20, zoom: Math.max(m.getZoom(), 17.2), duration: 550 });
+        }}>Walk</button>
+        <button type="button" title="Top-down aerial" onClick={() => {
+          setBasemapId("studio");
+          const m = mapGet(); if (!m) return;
+          m.easeTo({ pitch: 0, bearing: 0, duration: 500 });
+        }}>Flat</button>
+        <button type="button" title="Rotate left" onClick={() => {
+          const m = mapGet(); if (!m) return;
+          m.easeTo({ bearing: m.getBearing() - 45, duration: 350 });
+        }}>↺</button>
+        <button type="button" title="Rotate right" onClick={() => {
+          const m = mapGet(); if (!m) return;
+          m.easeTo({ bearing: m.getBearing() + 45, duration: 350 });
+        }}>↻</button>
+      </div>
+
       <MenuDrawer
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
