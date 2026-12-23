@@ -1124,6 +1124,8 @@ export default function App() {
             paintFreehand={paintFreehand}
             mapFrozen={mapFrozen}
             onPaintMove={onPaintMove}
+            paintColor={brushById(paintBrush).color}
+            paintWidthM={brushById(paintBrush).widthM}
             draftCoords={draftCoords}
             onDrawClick={onDrawClick}
             onDrawDoubleClick={onDrawDoubleClick}

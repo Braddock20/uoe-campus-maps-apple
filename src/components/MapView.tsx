@@ -41,6 +41,10 @@ export interface MapViewProps {
   onPaintEnd?: () => void;
   paintFreehand?: boolean;
   mapFrozen?: boolean;
+  /** Live brush appearance while painting */
+  paintColor?: string;
+  paintWidthM?: number;
+
 
   onPathSelect?: (pathId: string, coords: [number, number][], isUser: boolean) => void;
   onVertexDrag?: (index: number, lon: number, lat: number) => void;
@@ -510,23 +514,36 @@ export default function MapView(props: MapViewProps) {
           type: "geojson",
           data: { type: "FeatureCollection", features: [] }
         });
+        // Soft outer edge (paint on paper)
+        m.addLayer({
+          id: "draft-path-case", type: "line", source: "draft-path",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: {
+            "line-color": "#000000",
+            "line-width": 8,
+            "line-opacity": 0.12,
+            "line-blur": 0.5
+          }
+        });
+        // The stroke itself — solid colour, round like a brush tip
         m.addLayer({
           id: "draft-path-line", type: "line", source: "draft-path",
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
-            "line-color": "#1a73e8",
-            "line-width": 4,
-            "line-opacity": 0.95,
-            "line-dasharray": [1.5, 1]
+            "line-color": "#f5f4f2",
+            "line-width": 5,
+            "line-opacity": 1
           }
         });
+        // Only used in points mode (vertices); hidden while freehand brushing
         m.addLayer({
           id: "draft-path-points", type: "circle", source: "draft-path",
           paint: {
-            "circle-radius": 5,
-            "circle-color": "#1a73e8",
+            "circle-radius": 4,
+            "circle-color": "#ffffff",
             "circle-stroke-width": 2,
-            "circle-stroke-color": "#ffffff"
+            "circle-stroke-color": "#1c1c1e",
+            "circle-opacity": 0
           }
         });
       }
@@ -966,7 +983,7 @@ export default function MapView(props: MapViewProps) {
       }
     }
     // Paths always visible in paths-only mode (bright for gap-filling)
-    for (const id of ["campus-path-case", "campus-path-lines", "campus-path-labels", "draft-path-line", "draft-path-points", "edit-vertices-line", "edit-vertices-points"]) {
+    for (const id of ["campus-path-case", "campus-path-lines", "campus-path-labels", "draft-path-case", "draft-path-line", "draft-path-points", "edit-vertices-line", "edit-vertices-points"]) {
       if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "visible");
     }
     if (pathsOnly) {
@@ -1004,13 +1021,35 @@ export default function MapView(props: MapViewProps) {
       }
     }
 
-    // live draft path while drawing
+    // live paint stroke while drawing — real brush colour, not blue dots
     const draft = m.getSource("draft-path") as GeoJSONSource | undefined;
     if (draft) {
       const coords = p.draftCoords || [];
+      const color = p.paintColor || "#f5f4f2";
+      const widthM = p.paintWidthM ?? 2.5;
+      // pixel width from metres-ish scale at campus zooms
+      const px = Math.max(3, Math.min(28, widthM * 2.2));
+      if (m.getLayer("draft-path-line")) {
+        m.setPaintProperty("draft-path-line", "line-color", color);
+        m.setPaintProperty("draft-path-line", "line-width", px);
+        m.setPaintProperty("draft-path-line", "line-opacity", 1);
+      }
+      if (m.getLayer("draft-path-case")) {
+        m.setPaintProperty("draft-path-case", "line-color", color);
+        m.setPaintProperty("draft-path-case", "line-width", px + 4);
+        m.setPaintProperty("draft-path-case", "line-opacity", 0.2);
+      }
+      // Points only in point-tap mode
+      if (m.getLayer("draft-path-points")) {
+        m.setPaintProperty("draft-path-points", "circle-opacity", p.paintFreehand ? 0 : 1);
+        m.setPaintProperty("draft-path-points", "circle-stroke-color", color);
+        m.setPaintProperty("draft-path-points", "circle-color", "#ffffff");
+      }
+
       if (coords.length === 0) {
         draft.setData({ type: "FeatureCollection", features: [] });
       } else if (coords.length === 1) {
+        // single tip of the brush
         draft.setData({
           type: "FeatureCollection",
           features: [{
@@ -1019,6 +1058,12 @@ export default function MapView(props: MapViewProps) {
             geometry: { type: "Point", coordinates: coords[0] }
           }]
         });
+        if (m.getLayer("draft-path-points")) {
+          m.setPaintProperty("draft-path-points", "circle-opacity", 1);
+          m.setPaintProperty("draft-path-points", "circle-radius", px / 2);
+          m.setPaintProperty("draft-path-points", "circle-color", color);
+          m.setPaintProperty("draft-path-points", "circle-stroke-width", 0);
+        }
       } else {
         draft.setData({
           type: "FeatureCollection",
@@ -1028,19 +1073,24 @@ export default function MapView(props: MapViewProps) {
               properties: {},
               geometry: { type: "LineString", coordinates: coords }
             },
-            ...coords.map((c, i) => ({
-              type: "Feature" as const,
-              properties: { i },
-              geometry: { type: "Point" as const, coordinates: c }
-            }))
+            // only expose vertices in points mode
+            ...((!p.paintFreehand)
+              ? coords.map((c, i) => ({
+                  type: "Feature" as const,
+                  properties: { i },
+                  geometry: { type: "Point" as const, coordinates: c }
+                }))
+              : [])
           ]
         });
       }
     }
 
 
+
   }, [props.pois, props.showRoads, props.showCampus, props.sports, props.vegetation,
       props.roads, props.buildings, props.paths, props.boundary, props.draftCoords, props.editMode, props.selectedPathCoords, props.view3d,
+      props.paintColor, props.paintWidthM, props.paintFreehand,
       props.selectedCategories, props.basemapId]);
 
   
