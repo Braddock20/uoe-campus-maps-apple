@@ -249,14 +249,9 @@ export default function App() {
     const setLocked = (locked: boolean) => {
       try {
         if (locked) {
+          // Lock pan only — zoom still allowed so you can frame the area
           m.dragPan.disable();
           m.dragRotate.disable();
-          m.boxZoom.disable();
-          m.keyboard.disable();
-          try { m.touchZoomRotate.disable(); } catch { /* */ }
-          try { m.touchPitch.disable(); } catch { /* */ }
-          try { m.scrollZoom.disable(); } catch { /* */ }
-          m.doubleClickZoom.disable();
           m.getCanvas().style.cursor = "crosshair";
           m.getCanvas().style.touchAction = "none";
         } else {
@@ -268,9 +263,11 @@ export default function App() {
           try { m.touchPitch.enable(); } catch { /* */ }
           try { m.scrollZoom.enable(); } catch { /* */ }
           m.doubleClickZoom.enable();
-          m.getCanvas().style.cursor = editMode === "paint" ? "crosshair" : "";
-          m.getCanvas().style.touchAction = editMode === "paint" ? "none" : "";
+          m.getCanvas().style.cursor = "";
+          m.getCanvas().style.touchAction = "";
         }
+        // Mirror into MapView helper if present
+        try { (m as any).__uoeApplyFreeze?.(); } catch { /* */ }
       } catch { /* */ }
     };
     setLocked(!!mapFrozen);
@@ -366,7 +363,7 @@ export default function App() {
     setSelectedPathId(null);
     setSelectedPathCoords(null);
     setEditStatus(
-      m === "paint" ? "Tap Freeze, then drag to trace. Hide tools for full map."
+      m === "paint" ? "Locked = draw. Unlock = move map. Zoom always works."
         : m === "draw-path" ? "Draw mode: tap the map to place path points."
       : m === "edit-path" ? "Tap a path, then drag the white points to reshape it."
       : m === "delete-path" ? "Tap a path to remove it."

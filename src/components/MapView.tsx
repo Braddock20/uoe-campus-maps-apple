@@ -862,26 +862,33 @@ export default function MapView(props: MapViewProps) {
     };
     const applyFreeze = () => {
       const frozen = !!(propsRef.current as any).mapFrozen;
-      // While actively drawing a stroke, keep pan off; otherwise obey Freeze toggle only
       const lock = frozen || painting;
       if (lock) {
         map.dragPan.disable();
         map.dragRotate.disable();
-        try { map.touchZoomRotate.disable(); } catch { /* ignore */ }
-        try { map.scrollZoom.disable(); } catch { /* ignore */ }
+        try { map.touchZoomRotate.disableRotation(); } catch { /* ignore */ }
+        // keep scroll/pinch zoom available when locked? user wanted freeze for draw only
+        // leave scrollZoom alone when locked so they can still zoom; pan is the problem
+        canvas.style.touchAction = "none";
+        canvas.style.cursor = "crosshair";
       } else {
         map.dragPan.enable();
         map.dragRotate.enable();
+        try { map.touchZoomRotate.enableRotation(); } catch { /* ignore */ }
         try { map.touchZoomRotate.enable(); } catch { /* ignore */ }
         try { map.scrollZoom.enable(); } catch { /* ignore */ }
+        canvas.style.touchAction = "";
+        canvas.style.cursor = (propsRef.current.editMode === "paint") ? "crosshair" : "";
       }
     };
     (map as any).__uoeApplyFreeze = applyFreeze;
 
     const onPtrDown = (ev: PointerEvent) => {
       const p = propsRef.current;
+      // Draw ONLY while Locked. If unlocked, do nothing so MapLibre can pan/zoom.
       if ((p.editMode || "navigate") !== "paint") return;
       if (!p.paintFreehand) return;
+      if (!p.mapFrozen) return;
       if (ev.pointerType === "touch" && (ev as any).isPrimary === false) return;
       painting = true;
       lastPaintAt = 0;
@@ -896,9 +903,9 @@ export default function MapView(props: MapViewProps) {
     const onPtrMove = (ev: PointerEvent) => {
       if (!painting) return;
       const p = propsRef.current;
-      if ((p.editMode || "navigate") !== "paint" || !p.paintFreehand) return;
+      if ((p.editMode || "navigate") !== "paint" || !p.paintFreehand || !p.mapFrozen) return;
       const now = performance.now();
-      if (now - lastPaintAt < 24) return; // ~40 pts/s
+      if (now - lastPaintAt < 24) return;
       lastPaintAt = now;
       const [lon, lat] = toLngLat(ev.clientX, ev.clientY);
       p.onPaintMove?.(lon, lat);
@@ -909,9 +916,10 @@ export default function MapView(props: MapViewProps) {
       painting = false;
       try { canvas.releasePointerCapture(ev.pointerId); } catch { /* ignore */ }
       propsRef.current.onPaintEnd?.();
-      applyFreeze(); // re-enable pan only if not frozen
+      applyFreeze();
     };
-    canvas.style.touchAction = "none"; // critical: stop browser scrolling the page while drawing
+    // Default: allow pan. Freeze effect sets touch-action none only when locked.
+    canvas.style.touchAction = "";
     canvas.addEventListener("pointerdown", onPtrDown, { passive: false });
     canvas.addEventListener("pointermove", onPtrMove, { passive: false });
     canvas.addEventListener("pointerup", onPtrUp);
