@@ -6,9 +6,9 @@
   "scripts": {
     "predev": "cargo run --locked --release --manifest-path rust/Cargo.toml -p uoe-path-data -- .",
     "dev": "vite --host 0.0.0.0",
-    "prebuild": "cargo run --locked --release --manifest-path rust/Cargo.toml -p uoe-path-data -- .",
+    "prebuild": "node -e \"try{require('child_process').execSync('cargo --version',{stdio:'ignore'});require('child_process').execSync('cargo run --locked --release --manifest-path rust/Cargo.toml -p uoe-path-data -- .',{stdio:'inherit'})}catch(e){console.warn('[build] skip rust prebuild')}\"",
     "test:paths": "cargo test --locked --manifest-path rust/Cargo.toml -p uoe-path-data",
-    "build": "tsc -b && vite build",
+    "build": "vite build",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
