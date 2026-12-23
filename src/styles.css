@@ -821,3 +821,12 @@ footer { font-size: 10px; color: #9aa0a6; line-height: 1.5; }
   color: #fff;
 }
 .app-shell.minimal .freeze-fab { display: block !important; }
+
+.map-wrap.edit-paint,
+.map-wrap.edit-paint .maplibregl-canvas-container,
+.map-wrap.edit-paint .maplibregl-canvas {
+  touch-action: none !important;
+}
+.map-wrap.edit-paint .maplibregl-canvas {
+  cursor: crosshair !important;
+}
