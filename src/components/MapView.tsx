@@ -862,15 +862,18 @@ export default function MapView(props: MapViewProps) {
     };
     const applyFreeze = () => {
       const frozen = !!(propsRef.current as any).mapFrozen;
-      const paint = (propsRef.current.editMode || "navigate") === "paint";
-      if (frozen || (paint && painting)) {
+      // While actively drawing a stroke, keep pan off; otherwise obey Freeze toggle only
+      const lock = frozen || painting;
+      if (lock) {
         map.dragPan.disable();
         map.dragRotate.disable();
         try { map.touchZoomRotate.disable(); } catch { /* ignore */ }
+        try { map.scrollZoom.disable(); } catch { /* ignore */ }
       } else {
         map.dragPan.enable();
         map.dragRotate.enable();
         try { map.touchZoomRotate.enable(); } catch { /* ignore */ }
+        try { map.scrollZoom.enable(); } catch { /* ignore */ }
       }
     };
     (map as any).__uoeApplyFreeze = applyFreeze;

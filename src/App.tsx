@@ -242,31 +242,39 @@ export default function App() {
     }
   }, [selectedPoi, selectedHit, gps.position, manualStart, costing]);
 
-  // Hard lock map interactions whenever freeze toggles
+  // Hard lock / unlock map — unfreeze ALWAYS re-enables pan (even in paint mode)
   useEffect(() => {
     const m = mapGet();
     if (!m) return;
-    try {
-      if (mapFrozen) {
-        m.dragPan.disable();
-        m.dragRotate.disable();
-        m.boxZoom.disable();
-        m.keyboard.disable();
-        try { m.touchZoomRotate.disable(); } catch { /* */ }
-        try { m.touchPitch.disable(); } catch { /* */ }
-        try { m.scrollZoom.disable(); } catch { /* */ }
-        m.getCanvas().style.cursor = "crosshair";
-      } else if (editMode !== "paint") {
-        m.dragPan.enable();
-        m.dragRotate.enable();
-        m.boxZoom.enable();
-        m.keyboard.enable();
-        try { m.touchZoomRotate.enable(); } catch { /* */ }
-        try { m.touchPitch.enable(); } catch { /* */ }
-        try { m.scrollZoom.enable(); } catch { /* */ }
-        m.getCanvas().style.cursor = "";
-      }
-    } catch { /* */ }
+    const setLocked = (locked: boolean) => {
+      try {
+        if (locked) {
+          m.dragPan.disable();
+          m.dragRotate.disable();
+          m.boxZoom.disable();
+          m.keyboard.disable();
+          try { m.touchZoomRotate.disable(); } catch { /* */ }
+          try { m.touchPitch.disable(); } catch { /* */ }
+          try { m.scrollZoom.disable(); } catch { /* */ }
+          m.doubleClickZoom.disable();
+          m.getCanvas().style.cursor = "crosshair";
+          m.getCanvas().style.touchAction = "none";
+        } else {
+          m.dragPan.enable();
+          m.dragRotate.enable();
+          m.boxZoom.enable();
+          m.keyboard.enable();
+          try { m.touchZoomRotate.enable(); } catch { /* */ }
+          try { m.touchPitch.enable(); } catch { /* */ }
+          try { m.scrollZoom.enable(); } catch { /* */ }
+          m.doubleClickZoom.enable();
+          m.getCanvas().style.cursor = editMode === "paint" ? "crosshair" : "";
+          m.getCanvas().style.touchAction = editMode === "paint" ? "none" : "";
+        }
+      } catch { /* */ }
+    };
+    setLocked(!!mapFrozen);
+    (window as any).__uoeSetMapLocked = setLocked;
   }, [mapFrozen, editMode]);
 
   // Auto-draw route only when destination / start mode changes — NOT on every GPS tick
@@ -352,36 +360,8 @@ export default function App() {
 
   const onEditMode = useCallback((m: EditMode) => {
     setEditMode(m);
-    if (m === "paint") {
-      setMapFrozen(true);
-      const map = mapGet();
-      if (map) {
-        try {
-          map.dragPan.disable();
-          map.dragRotate.disable();
-          map.boxZoom.disable();
-          map.keyboard.disable();
-          try { map.touchZoomRotate.disable(); } catch { /* */ }
-          try { map.scrollZoom.disable(); } catch { /* */ }
-          map.getCanvas().style.cursor = "crosshair";
-        } catch { /* */ }
-      }
-    }
-    if (m === "navigate") {
-      setMapFrozen(false);
-      const map = mapGet();
-      if (map) {
-        try {
-          map.dragPan.enable();
-          map.dragRotate.enable();
-          map.boxZoom.enable();
-          map.keyboard.enable();
-          try { map.touchZoomRotate.enable(); } catch { /* */ }
-          try { map.scrollZoom.enable(); } catch { /* */ }
-          map.getCanvas().style.cursor = "";
-        } catch { /* */ }
-      }
-    }
+    if (m === "paint") setMapFrozen(true);
+    if (m === "navigate") setMapFrozen(false);
     setDraftCoords([]);
     setSelectedPathId(null);
     setSelectedPathCoords(null);
@@ -854,36 +834,7 @@ export default function App() {
         <button
           type="button"
           className={"freeze-fab" + (mapFrozen ? " on" : "")}
-          onClick={() => {
-            setMapFrozen(f => {
-              const next = !f;
-              const m = mapGet();
-              if (m) {
-                try {
-                  if (next) {
-                    m.dragPan.disable();
-                    m.dragRotate.disable();
-                    m.boxZoom.disable();
-                    m.keyboard.disable();
-                    try { m.touchZoomRotate.disable(); } catch { /* */ }
-                    try { m.touchPitch.disable(); } catch { /* */ }
-                    try { m.scrollZoom.disable(); } catch { /* */ }
-                    m.getCanvas().style.cursor = "crosshair";
-                  } else {
-                    m.dragPan.enable();
-                    m.dragRotate.enable();
-                    m.boxZoom.enable();
-                    m.keyboard.enable();
-                    try { m.touchZoomRotate.enable(); } catch { /* */ }
-                    try { m.touchPitch.enable(); } catch { /* */ }
-                    try { m.scrollZoom.enable(); } catch { /* */ }
-                    m.getCanvas().style.cursor = "";
-                  }
-                } catch { /* */ }
-              }
-              return next;
-            });
-          }}
+          onClick={() => setMapFrozen(f => !f)}
           title={mapFrozen ? "Unfreeze map" : "Freeze map to draw"}
         >
           {mapFrozen ? "Locked" : "Freeze"}
