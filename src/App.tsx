@@ -39,6 +39,7 @@ export default function App() {
   const [paintGuide, setPaintGuide] = useState(true);
   const [paintFreehand, setPaintFreehand] = useState(true);
   const [paintCollapsed, setPaintCollapsed] = useState(false);
+  const [mapFrozen, setMapFrozen] = useState(false);
   const [draftCoords, setDraftCoords] = useState<[number, number][]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -324,11 +325,13 @@ export default function App() {
 
   const onEditMode = useCallback((m: EditMode) => {
     setEditMode(m);
+    if (m === "paint") setMapFrozen(true);
+    if (m === "navigate") setMapFrozen(false);
     setDraftCoords([]);
     setSelectedPathId(null);
     setSelectedPathCoords(null);
     setEditStatus(
-      m === "paint" ? "Trace mode: drag to paint. Hide tools for full screen."
+      m === "paint" ? "Tap Freeze, then drag to trace. Hide tools for full map."
         : m === "draw-path" ? "Draw mode: tap the map to place path points."
       : m === "edit-path" ? "Tap a path, then drag the white points to reshape it."
       : m === "delete-path" ? "Tap a path to remove it."
@@ -756,6 +759,7 @@ export default function App() {
         editMode={editMode}
             paintGuide={paintGuide && editMode === "paint"}
             paintFreehand={paintFreehand}
+            mapFrozen={mapFrozen}
             onPaintMove={onPaintMove}
         onEditMode={onEditMode}
         onLocate={() => { locateMe(); setMenuOpen(false); }}
@@ -795,6 +799,17 @@ export default function App() {
         freehand={paintFreehand}
         onFreehand={setPaintFreehand}
       />
+      {editMode === "paint" && (
+        <button
+          type="button"
+          className={"freeze-fab" + (mapFrozen ? " on" : "")}
+          onClick={() => setMapFrozen(f => !f)}
+          title={mapFrozen ? "Unfreeze map" : "Freeze map to draw"}
+        >
+          {mapFrozen ? "Locked" : "Freeze"}
+        </button>
+      )}
+
       {editMode === "draw-path" && (
         <div className="draw-strip">
           <span>{draftCoords.length < 2 ? "Tap map to draw" : `${draftCoords.length} points`}</span>

@@ -40,6 +40,7 @@ export interface MapViewProps {
   onPaintStart?: () => void;
   onPaintEnd?: () => void;
   paintFreehand?: boolean;
+  mapFrozen?: boolean;
 
   onPathSelect?: (pathId: string, coords: [number, number][], isUser: boolean) => void;
   onVertexDrag?: (index: number, lon: number, lat: number) => void;
@@ -830,58 +831,71 @@ export default function MapView(props: MapViewProps) {
       }
     });
 
-    // ---- Freehand paint / trace (drag to draw continuously)
+    // ---- Freehand paint via pointer events on the canvas (works on phone + desktop)
+    // Freeze (props.mapFrozen) keeps pan locked so drawing never fights the map.
     let painting = false;
     let lastPaintAt = 0;
-    const paintPoint = (e: any) => {
-      const p = propsRef.current;
-      if (!painting) return;
-      if ((p.editMode || "navigate") !== "paint" || !p.paintFreehand) return;
-      const now = performance.now();
-      // ~30 pts/sec max — smooth without flooding state
-      if (now - lastPaintAt < 32) return;
-      lastPaintAt = now;
-      p.onPaintMove?.(e.lngLat.lng, e.lngLat.lat);
+    const canvas = map.getCanvas();
+    const toLngLat = (clientX: number, clientY: number) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const ll = map.unproject([x, y]);
+      return [ll.lng, ll.lat] as [number, number];
     };
-    map.on("mousedown", (e: any) => {
+    const applyFreeze = () => {
+      const frozen = !!(propsRef.current as any).mapFrozen;
+      const paint = (propsRef.current.editMode || "navigate") === "paint";
+      if (frozen || (paint && painting)) {
+        map.dragPan.disable();
+        map.dragRotate.disable();
+        try { map.touchZoomRotate.disable(); } catch { /* ignore */ }
+      } else {
+        map.dragPan.enable();
+        map.dragRotate.enable();
+        try { map.touchZoomRotate.enable(); } catch { /* ignore */ }
+      }
+    };
+    (map as any).__uoeApplyFreeze = applyFreeze;
+
+    const onPtrDown = (ev: PointerEvent) => {
       const p = propsRef.current;
-      if ((p.editMode || "navigate") !== "paint" || !p.paintFreehand) return;
-      // ignore if clicking UI
+      if ((p.editMode || "navigate") !== "paint") return;
+      if (!p.paintFreehand) return;
+      if (ev.pointerType === "touch" && (ev as any).isPrimary === false) return;
       painting = true;
       lastPaintAt = 0;
+      try { canvas.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
       map.dragPan.disable();
       map.dragRotate.disable();
       p.onPaintStart?.();
-      p.onPaintMove?.(e.lngLat.lng, e.lngLat.lat);
-    });
-    map.on("mousemove", paintPoint);
-    const endPaint = () => {
-      if (!painting) return;
-      painting = false;
-      map.dragPan.enable();
-      map.dragRotate.enable();
-      propsRef.current.onPaintEnd?.();
+      const [lon, lat] = toLngLat(ev.clientX, ev.clientY);
+      p.onPaintMove?.(lon, lat);
+      ev.preventDefault();
     };
-    map.on("mouseup", endPaint);
-    map.on("mouseleave", endPaint);
-    // Touch
-    map.on("touchstart", (e: any) => {
+    const onPtrMove = (ev: PointerEvent) => {
+      if (!painting) return;
       const p = propsRef.current;
       if ((p.editMode || "navigate") !== "paint" || !p.paintFreehand) return;
-      if (e.points && e.points.length > 1) return; // pinch zoom
-      painting = true;
-      lastPaintAt = 0;
-      map.dragPan.disable();
-      p.onPaintStart?.();
-      if (e.lngLat) p.onPaintMove?.(e.lngLat.lng, e.lngLat.lat);
-    });
-    map.on("touchmove", (e: any) => {
+      const now = performance.now();
+      if (now - lastPaintAt < 24) return; // ~40 pts/s
+      lastPaintAt = now;
+      const [lon, lat] = toLngLat(ev.clientX, ev.clientY);
+      p.onPaintMove?.(lon, lat);
+      ev.preventDefault();
+    };
+    const onPtrUp = (ev: PointerEvent) => {
       if (!painting) return;
-      if (e.points && e.points.length > 1) { endPaint(); return; }
-      e.preventDefault();
-      paintPoint(e);
-    });
-    map.on("touchend", endPaint);
+      painting = false;
+      try { canvas.releasePointerCapture(ev.pointerId); } catch { /* ignore */ }
+      propsRef.current.onPaintEnd?.();
+      applyFreeze(); // re-enable pan only if not frozen
+    };
+    canvas.style.touchAction = "none"; // critical: stop browser scrolling the page while drawing
+    canvas.addEventListener("pointerdown", onPtrDown, { passive: false });
+    canvas.addEventListener("pointermove", onPtrMove, { passive: false });
+    canvas.addEventListener("pointerup", onPtrUp);
+    canvas.addEventListener("pointercancel", onPtrUp);
 
 
 
@@ -1186,6 +1200,12 @@ export default function MapView(props: MapViewProps) {
     }
     m.setStyle(buildStyle(b) as any);
   }, [props.basemapId]);
+
+  // Keep pan locked when user freezes the map for tracing
+  useEffect(() => {
+    const m = mapRef.current as any;
+    if (m && m.__uoeApplyFreeze) m.__uoeApplyFreeze();
+  }, [props.mapFrozen, props.editMode]);
 
   return <div ref={node} className="map-canvas" data-testid="map-canvas" />;
 }

@@ -797,3 +797,27 @@ footer { font-size: 10px; color: #9aa0a6; line-height: 1.5; }
 .app-shell.painting .route-thread-card { display: none !important; }
 
 .map-wrap.edit-paint .maplibregl-canvas { cursor: crosshair !important; }
+
+.freeze-fab {
+  position: fixed;
+  left: 14px;
+  bottom: 28px;
+  z-index: 47;
+  border: none;
+  border-radius: 999px;
+  padding: 12px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: rgba(255,255,255,0.94);
+  color: #1c1c1e;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.18);
+  cursor: pointer;
+  font-family: inherit;
+  backdrop-filter: blur(12px);
+}
+.freeze-fab.on {
+  background: #1c1c1e;
+  color: #fff;
+}
+.app-shell.minimal .freeze-fab { display: block !important; }
