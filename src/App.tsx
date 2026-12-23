@@ -8,6 +8,8 @@ import RoutePanel from "./components/RoutePanel";
 import AddPlaceDialog from "./components/AddPlaceDialog";
 import EditToolbar, { type EditMode } from "./components/EditToolbar";
 import MenuDrawer from "./components/MenuDrawer";
+import PaintToolbox from "./components/PaintToolbox";
+import { brushById, type PaintKind } from "./paintTools";
 import type { Area, Costing, GpsState, Poi, Route, SearchHit, Unit } from "./types";
 import { apiHealth, loadPois, loadStaticAreas, loadUnits, submitPlace, loadRemotePaths, createRemotePath, deleteRemotePath, updateRemotePath } from "./data";
 import { searchEverything } from "./search";
@@ -32,6 +34,9 @@ export default function App() {
   const [basePaths, setBasePaths] = useState<any>(EMPTY_GEO);
   const [userPaths, setUserPaths] = useState<PathCollection>(() => loadUserPaths());
   const [editMode, setEditMode] = useState<EditMode>("navigate");
+  const [paintBrush, setPaintBrush] = useState<PaintKind>("footway");
+  const [paintFloors, setPaintFloors] = useState(1);
+  const [paintGuide, setPaintGuide] = useState(true);
   const [draftCoords, setDraftCoords] = useState<[number, number][]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
