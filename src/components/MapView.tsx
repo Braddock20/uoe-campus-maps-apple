@@ -35,6 +35,12 @@ export interface MapViewProps {
   onPathClick?: (pathId: string, isUser: boolean) => void;
   onDrawClick?: (lon: number, lat: number) => void;
   onDrawDoubleClick?: () => void;
+  /** Continuous freehand stroke points while finger/mouse is down */
+  onPaintMove?: (lon: number, lat: number) => void;
+  onPaintStart?: () => void;
+  onPaintEnd?: () => void;
+  paintFreehand?: boolean;
+
   onPathSelect?: (pathId: string, coords: [number, number][], isUser: boolean) => void;
   onVertexDrag?: (index: number, lon: number, lat: number) => void;
   onBuildingSelect?: (id: string, props: Record<string, unknown>) => void;
@@ -741,8 +747,13 @@ export default function MapView(props: MapViewProps) {
       const p = propsRef.current;
       if (e.defaultPrevented) return;
       const mode = p.editMode || "navigate";
-      if (mode === "draw-path" || mode === "paint") {
+      if (mode === "draw-path") {
         p.onDrawClick?.(e.lngLat.lng, e.lngLat.lat);
+        return;
+      }
+      if (mode === "paint") {
+        // Freehand uses pointer drag; points mode uses taps
+        if (!p.paintFreehand) p.onDrawClick?.(e.lngLat.lng, e.lngLat.lat);
         return;
       }
       if (mode === "delete-path" || mode === "edit-path") {
@@ -818,6 +829,60 @@ export default function MapView(props: MapViewProps) {
         map.dragPan.enable();
       }
     });
+
+    // ---- Freehand paint / trace (drag to draw continuously)
+    let painting = false;
+    let lastPaintAt = 0;
+    const paintPoint = (e: any) => {
+      const p = propsRef.current;
+      if (!painting) return;
+      if ((p.editMode || "navigate") !== "paint" || !p.paintFreehand) return;
+      const now = performance.now();
+      // ~30 pts/sec max — smooth without flooding state
+      if (now - lastPaintAt < 32) return;
+      lastPaintAt = now;
+      p.onPaintMove?.(e.lngLat.lng, e.lngLat.lat);
+    };
+    map.on("mousedown", (e: any) => {
+      const p = propsRef.current;
+      if ((p.editMode || "navigate") !== "paint" || !p.paintFreehand) return;
+      // ignore if clicking UI
+      painting = true;
+      lastPaintAt = 0;
+      map.dragPan.disable();
+      map.dragRotate.disable();
+      p.onPaintStart?.();
+      p.onPaintMove?.(e.lngLat.lng, e.lngLat.lat);
+    });
+    map.on("mousemove", paintPoint);
+    const endPaint = () => {
+      if (!painting) return;
+      painting = false;
+      map.dragPan.enable();
+      map.dragRotate.enable();
+      propsRef.current.onPaintEnd?.();
+    };
+    map.on("mouseup", endPaint);
+    map.on("mouseleave", endPaint);
+    // Touch
+    map.on("touchstart", (e: any) => {
+      const p = propsRef.current;
+      if ((p.editMode || "navigate") !== "paint" || !p.paintFreehand) return;
+      if (e.points && e.points.length > 1) return; // pinch zoom
+      painting = true;
+      lastPaintAt = 0;
+      map.dragPan.disable();
+      p.onPaintStart?.();
+      if (e.lngLat) p.onPaintMove?.(e.lngLat.lng, e.lngLat.lat);
+    });
+    map.on("touchmove", (e: any) => {
+      if (!painting) return;
+      if (e.points && e.points.length > 1) { endPaint(); return; }
+      e.preventDefault();
+      paintPoint(e);
+    });
+    map.on("touchend", endPaint);
+
 
 
     map.on("mouseenter", "poi-icons", () => { map.getCanvas().style.cursor = "pointer"; });

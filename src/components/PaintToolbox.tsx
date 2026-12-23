@@ -2,6 +2,8 @@ import { PAINT_BRUSHES, type PaintKind, type PaintBrush } from "../paintTools";
 
 export interface PaintToolboxProps {
   open: boolean;
+  collapsed: boolean;
+  onCollapsed: (v: boolean) => void;
   brushId: PaintKind;
   onBrush: (id: PaintKind) => void;
   onClose: () => void;
@@ -15,55 +17,92 @@ export interface PaintToolboxProps {
   onSave: () => void;
   canSave: boolean;
   status?: string;
+  freehand: boolean;
+  onFreehand: (v: boolean) => void;
 }
 
 export default function PaintToolbox(p: PaintToolboxProps) {
   if (!p.open) return null;
+
+  if (p.collapsed) {
+    return (
+      <button
+        type="button"
+        className="paint-fab"
+        onClick={() => p.onCollapsed(false)}
+        title="Show paint tools"
+        aria-label="Show paint tools"
+      >
+        ✎
+      </button>
+    );
+  }
+
   const brush = PAINT_BRUSHES.find(b => b.id === p.brushId) as PaintBrush;
   const groups: { key: string; title: string }[] = [
     { key: "path", title: "Paths" },
     { key: "road", title: "Roads" },
-    { key: "barrier", title: "Walls & fences" },
-    { key: "building", title: "Buildings" },
+    { key: "barrier", title: "Walls" },
+    { key: "building", title: "Build" },
   ];
 
   return (
-    <div className="paint-toolbox" role="dialog" aria-label="Paint toolbox">
-      <div className="paint-head">
-        <strong>Paint map</strong>
-        <button type="button" className="paint-x" onClick={p.onClose} aria-label="Close">×</button>
+    <div className="paint-dock" role="dialog" aria-label="Paint tools">
+      <div className="paint-dock-top">
+        <span className="paint-dock-title">Trace</span>
+        <div className="paint-dock-top-actions">
+          <button type="button" className="paint-icon-btn" onClick={() => p.onCollapsed(true)} title="Hide tools — full map">
+            ▯
+          </button>
+          <button type="button" className="paint-icon-btn" onClick={p.onClose} title="Exit paint">
+            ×
+          </button>
+        </div>
       </div>
 
-      <label className="paint-guide">
-        <input type="checkbox" checked={p.guide} onChange={e => p.onGuide(e.target.checked)} />
-        Thin guide lines on satellite
-      </label>
+      <div className="paint-mode-row">
+        <button
+          type="button"
+          className={"paint-mode" + (p.freehand ? " on" : "")}
+          onClick={() => p.onFreehand(true)}
+        >
+          Brush
+        </button>
+        <button
+          type="button"
+          className={"paint-mode" + (!p.freehand ? " on" : "")}
+          onClick={() => p.onFreehand(false)}
+        >
+          Points
+        </button>
+        <label className="paint-guide-mini">
+          <input type="checkbox" checked={p.guide} onChange={e => p.onGuide(e.target.checked)} />
+          Guide
+        </label>
+      </div>
 
-      <div className="paint-groups">
+      <div className="paint-scroll">
         {groups.map(g => (
-          <div key={g.key} className="paint-group">
-            <div className="paint-group-title">{g.title}</div>
-            <div className="paint-brushes">
-              {PAINT_BRUSHES.filter(b => b.group === g.key).map(b => (
-                <button
-                  key={b.id}
-                  type="button"
-                  className={"paint-brush" + (p.brushId === b.id ? " active" : "")}
-                  onClick={() => p.onBrush(b.id)}
-                  title={b.label}
-                >
-                  <span className="paint-swatch" style={{ background: b.color, borderColor: b.color === "#ffffff" ? "#ccc" : b.color }} />
-                  <span>{b.label}</span>
-                </button>
-              ))}
-            </div>
+          <div key={g.key} className="paint-row">
+            {PAINT_BRUSHES.filter(b => b.group === g.key).map(b => (
+              <button
+                key={b.id}
+                type="button"
+                className={"paint-chip" + (p.brushId === b.id ? " on" : "")}
+                onClick={() => p.onBrush(b.id)}
+                title={b.label}
+              >
+                <i style={{ background: b.color, boxShadow: b.color === "#ffffff" ? "inset 0 0 0 1px #ccc" : undefined }} />
+                {b.label}
+              </button>
+            ))}
           </div>
         ))}
       </div>
 
       {brush.geometry === "polygon" && (
-        <label className="paint-floors">
-          Floors (height)
+        <label className="paint-floors-row">
+          Floors
           <input
             type="number"
             min={1}
@@ -74,17 +113,19 @@ export default function PaintToolbox(p: PaintToolboxProps) {
         </label>
       )}
 
-      <div className="paint-hint">
-        {brush.geometry === "line"
-          ? `Tap to paint ${brush.label.toLowerCase()} · ${p.points} point(s)`
-          : `Tap corners of the building · ${p.points} corner(s) · ${p.floors} floor(s)`}
-      </div>
+      <p className="paint-tip">
+        {brush.geometry === "polygon"
+          ? "Tap corners · Save when the shape is closed"
+          : p.freehand
+            ? "Drag to trace · lift finger to pause · Save when done"
+            : "Tap points · Save when done"}
+        {p.points > 0 ? ` · ${p.points}` : ""}
+      </p>
+      {p.status && <p className="paint-status">{p.status}</p>}
 
-      {p.status && <div className="paint-status">{p.status}</div>}
-
-      <div className="paint-actions">
+      <div className="paint-dock-actions">
         <button type="button" onClick={p.onUndo} disabled={p.points < 1}>Undo</button>
-        <button type="button" onClick={p.onCancel}>Cancel</button>
+        <button type="button" onClick={p.onCancel}>Clear</button>
         <button type="button" className="primary" onClick={p.onSave} disabled={!p.canSave}>Save</button>
       </div>
     </div>

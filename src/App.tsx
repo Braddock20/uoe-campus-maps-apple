@@ -37,6 +37,8 @@ export default function App() {
   const [paintBrush, setPaintBrush] = useState<PaintKind>("footway");
   const [paintFloors, setPaintFloors] = useState(1);
   const [paintGuide, setPaintGuide] = useState(true);
+  const [paintFreehand, setPaintFreehand] = useState(true);
+  const [paintCollapsed, setPaintCollapsed] = useState(false);
   const [draftCoords, setDraftCoords] = useState<[number, number][]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -326,7 +328,7 @@ export default function App() {
     setSelectedPathId(null);
     setSelectedPathCoords(null);
     setEditStatus(
-      m === "paint" ? "Paint mode: pick a brush, tap the map like painting."
+      m === "paint" ? "Trace mode: drag to paint. Hide tools for full screen."
         : m === "draw-path" ? "Draw mode: tap the map to place path points."
       : m === "edit-path" ? "Tap a path, then drag the white points to reshape it."
       : m === "delete-path" ? "Tap a path to remove it."
@@ -334,6 +336,20 @@ export default function App() {
       : m === "edit-building" ? "Tap a building to set its name."
       : ""
     );
+  }, []);
+
+  
+  const onPaintMove = useCallback((lon: number, lat: number) => {
+    setDraftCoords(prev => {
+      if (prev.length) {
+        const [a, b] = prev[prev.length - 1];
+        const dlon = (lon - a) * 111320 * Math.cos((lat * Math.PI) / 180);
+        const dlat = (lat - b) * 110540;
+        // skip micro-jitter under ~0.6 m
+        if (Math.hypot(dlon, dlat) < 0.6) return prev;
+      }
+      return [...prev, [lon, lat] as [number, number]];
+    });
   }, []);
 
   const onDrawClick = useCallback((lon: number, lat: number) => {
@@ -695,7 +711,7 @@ export default function App() {
   }, []);
 
   return (
-    <main className="app-shell minimal" ref={shellRef as any}>
+    <main className={"app-shell minimal" + (editMode === "paint" ? " painting" : "")} ref={shellRef as any}>
 
       <button type="button" className="menu-fab" onClick={() => setMenuOpen(true)} aria-label="Open menu" data-testid="menu-button">
         ☰
@@ -739,6 +755,8 @@ export default function App() {
         basemaps={BASEMAPS.map(b => ({ id: b.id, label: b.label }))}
         editMode={editMode}
             paintGuide={paintGuide && editMode === "paint"}
+            paintFreehand={paintFreehand}
+            onPaintMove={onPaintMove}
         onEditMode={onEditMode}
         onLocate={() => { locateMe(); setMenuOpen(false); }}
         onToggleFullscreen={onToggleFullscreen}
@@ -751,9 +769,11 @@ export default function App() {
       />
       <PaintToolbox
         open={editMode === "paint"}
+        collapsed={paintCollapsed}
+        onCollapsed={setPaintCollapsed}
         brushId={paintBrush}
-        onBrush={(id) => { setPaintBrush(id); setDraftCoords([]); }}
-        onClose={() => onEditMode("navigate")}
+        onBrush={(id) => { setPaintBrush(id); }}
+        onClose={() => { setPaintCollapsed(false); onEditMode("navigate"); }}
         floors={paintFloors}
         onFloors={setPaintFloors}
         guide={paintGuide}
@@ -772,6 +792,8 @@ export default function App() {
         }}
         canSave={brushById(paintBrush).geometry === "polygon" ? draftCoords.length >= 3 : draftCoords.length >= 2}
         status={editStatus}
+        freehand={paintFreehand}
+        onFreehand={setPaintFreehand}
       />
       {editMode === "draw-path" && (
         <div className="draw-strip">
