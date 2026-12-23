@@ -321,7 +321,8 @@ export default function App() {
     setSelectedPathId(null);
     setSelectedPathCoords(null);
     setEditStatus(
-      m === "draw-path" ? "Draw mode: tap the map to place path points."
+      m === "paint" ? "Paint mode: pick a brush, tap the map like painting."
+        : m === "draw-path" ? "Draw mode: tap the map to place path points."
       : m === "edit-path" ? "Tap a path, then drag the white points to reshape it."
       : m === "delete-path" ? "Tap a path to remove it."
       : m === "draw-sports" ? "Tap corners of a pitch/court, then Save."
@@ -344,42 +345,81 @@ export default function App() {
   }, []);
 
   const onFinishPath = useCallback(() => {
-    setDraftCoords(prev => {
-      if (prev.length < 2) {
-        setEditStatus("Need at least 2 points to save a path.");
-        return prev;
+    setDraftCoords(coords => {
+      if (coords.length < 2) return coords;
+      const brush = brushById(paintBrush);
+      if (brush.geometry === "polygon") {
+        // Building: close ring if needed
+        if (coords.length < 3) return coords;
+        const ring = [...coords];
+        const a0 = ring[0], aN = ring[ring.length - 1];
+        if (a0[0] !== aN[0] || a0[1] !== aN[1]) ring.push([a0[0], a0[1]]);
+        const id = "user-building-" + Date.now().toString(36);
+        const feat: any = {
+          type: "Feature",
+          properties: {
+            id,
+            name: "Building",
+            kind: "building",
+            levels: paintFloors,
+            color: brush.color,
+            user: true,
+            source: "user-paint",
+            campus: 1,
+          },
+          geometry: { type: "Polygon", coordinates: [ring] },
+        };
+        // Store buildings as path-like extra features is awkward; keep in userPaths with polygon geom
+        const next: PathCollection = {
+          type: "FeatureCollection",
+          features: [...userPaths.features, feat as any],
+        };
+        persistUserPaths(next);
+        setEditStatus(`Building saved · ${paintFloors} floor(s).`);
+        return [];
       }
-      const coords = [...prev];
-      const feat = createPathFeature(coords);
-      // Optimistic local merge
+      const feat = createPathFeature(coords, brush.label);
+      feat.properties = {
+        ...feat.properties,
+        name: brush.label,
+        highway: brush.highway || brush.id,
+        barrier: brush.barrier,
+        kind: brush.id,
+        color: brush.color,
+        width_m: brush.widthM,
+        user: true,
+        source: "user-paint",
+      };
       const next: PathCollection = {
         type: "FeatureCollection",
         features: [...userPaths.features, feat],
       };
       persistUserPaths(next);
-      setEditStatus("Saving path to server…");
+      setEditStatus("Saving…");
       (async () => {
         const res = await createRemotePath({
           id: feat.properties.id,
           name: feat.properties.name,
           coordinates: coords,
-          highway: "footway",
-          surface: "unpaved",
+          highway: String(feat.properties.highway || "footway"),
+          surface: brush.group === "path" ? "unpaved" : "paved",
         });
         if (res.ok && res.feature) {
           const synced = res.feature;
           const features = next.features.map(f =>
-            f.properties.id === feat.properties.id ? { ...synced, properties: { ...synced.properties, user: true } } : f
+            f.properties.id === feat.properties.id
+              ? { ...synced, properties: { ...synced.properties, ...feat.properties, user: true } }
+              : f
           );
           persistUserPaths({ type: "FeatureCollection", features });
-          setEditStatus("Path saved to backend.");
+          setEditStatus(brush.label + " saved.");
         } else {
-          setEditStatus("Saved on this device only — server: " + (res.error || "unavailable"));
+          setEditStatus(brush.label + " saved on this device.");
         }
       })();
       return [];
     });
-  }, [userPaths, persistUserPaths]);
+  }, [userPaths, persistUserPaths, paintBrush, paintFloors]);
 
   const onDrawDoubleClick = useCallback(() => {
     onFinishPath();
@@ -693,6 +733,7 @@ export default function App() {
         onBasemap={(id) => { setBasemapId(id); }}
         basemaps={BASEMAPS.map(b => ({ id: b.id, label: b.label }))}
         editMode={editMode}
+            paintGuide={paintGuide && editMode === "paint"}
         onEditMode={onEditMode}
         onLocate={() => { locateMe(); setMenuOpen(false); }}
         onToggleFullscreen={onToggleFullscreen}
@@ -702,6 +743,30 @@ export default function App() {
         editStatus={editStatus}
         gpsActive={gps.status === "active"}
         apiOnline={apiOnline}
+      />
+      <PaintToolbox
+        open={editMode === "paint"}
+        brushId={paintBrush}
+        onBrush={(id) => { setPaintBrush(id); setDraftCoords([]); }}
+        onClose={() => onEditMode("navigate")}
+        floors={paintFloors}
+        onFloors={setPaintFloors}
+        guide={paintGuide}
+        onGuide={(v) => {
+          setPaintGuide(v);
+          if (v) setBasemapId("paths-only");
+        }}
+        points={draftCoords.length}
+        onUndo={onUndoVertex}
+        onCancel={onCancelDraw}
+        onSave={() => {
+          const brush = brushById(paintBrush);
+          if (brush.geometry === "polygon") {
+            if (draftCoords.length >= 3) onFinishPath();
+          } else if (draftCoords.length >= 2) onFinishPath();
+        }}
+        canSave={brushById(paintBrush).geometry === "polygon" ? draftCoords.length >= 3 : draftCoords.length >= 2}
+        status={editStatus}
       />
       {editMode === "draw-path" && (
         <div className="draw-strip">
@@ -933,6 +998,7 @@ export default function App() {
             onViewportChange={onViewportChange}
             onBasemapChange={setBasemapId}
             editMode={editMode}
+            paintGuide={paintGuide && editMode === "paint"}
             draftCoords={draftCoords}
             onDrawClick={onDrawClick}
             onDrawDoubleClick={onDrawDoubleClick}

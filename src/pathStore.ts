@@ -35,7 +35,9 @@ export function loadUserPaths(): PathCollection {
       return {
         type: "FeatureCollection",
         features: parsed.features.filter(
-          (f: any) => f?.geometry?.type === "LineString" && Array.isArray(f.geometry.coordinates)
+          (f: any) =>
+            (f?.geometry?.type === "LineString" || f?.geometry?.type === "Polygon") &&
+            Array.isArray(f.geometry.coordinates)
         ),
       };
     }

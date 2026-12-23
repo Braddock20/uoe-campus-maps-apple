@@ -1,4 +1,4 @@
-export type EditMode = "navigate" | "draw-path" | "edit-path" | "delete-path" | "draw-sports" | "edit-building";
+export type EditMode = "navigate" | "draw-path" | "edit-path" | "delete-path" | "draw-sports" | "edit-building" | "paint";
 
 export interface EditToolbarProps {
   mode: EditMode;

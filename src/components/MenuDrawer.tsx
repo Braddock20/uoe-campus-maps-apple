@@ -60,12 +60,12 @@ export default function MenuDrawer(p: MenuDrawerProps) {
         </div>
 
         <div className="menu-section">
-          <div className="menu-label">Edit paths</div>
+          <div className="menu-label">Edit map</div>
           <div className="menu-chips">
             {(
               [
                 ["navigate", "Pan"],
-                ["draw-path", "Draw path"],
+                ["paint", "Paint map"],
                 ["edit-path", "Move path"],
                 ["delete-path", "Delete path"],
                 ["draw-sports", "Sports area"],

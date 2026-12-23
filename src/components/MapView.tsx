@@ -22,7 +22,8 @@ export interface MapViewProps {
   showRoads: boolean;
   showCampus: boolean;
   selectedCategories: string[];
-  editMode?: "navigate" | "draw-path" | "edit-path" | "delete-path" | "draw-sports" | "edit-building";
+  paintGuide?: boolean;
+  editMode?: "navigate" | "draw-path" | "edit-path" | "delete-path" | "draw-sports" | "edit-building" | "paint";
   selectedPathId?: string | null;
   selectedPathCoords?: [number, number][] | null;
   view3d?: boolean;
@@ -559,6 +560,7 @@ export default function MapView(props: MapViewProps) {
         // Path casing (dark edge) + light fill — readable on map and aerial
         m.addLayer({
           id: "campus-path-case", type: "line", source: "campus-paths", minzoom: 13,
+          filter: ["==", ["geometry-type"], "LineString"],
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
             "line-color": (th as any).pathCase || "#a8a39b",
@@ -568,14 +570,42 @@ export default function MapView(props: MapViewProps) {
         });
         m.addLayer({
           id: "campus-path-lines", type: "line", source: "campus-paths", minzoom: 13,
+          filter: ["==", ["geometry-type"], "LineString"],
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
-            "line-color": th.path,
-            "line-width": ["interpolate", ["linear"], ["zoom"], 13, 2, 15, 3.2, 17, 5.5, 19, 9, 20, 11],
-            "line-opacity": 1,
+            "line-color": ["coalesce", ["get", "color"], th.path],
+            "line-width": [
+              "interpolate", ["linear"], ["zoom"],
+              13, ["*", ["coalesce", ["get", "width_m"], 2], 0.55],
+              15, ["*", ["coalesce", ["get", "width_m"], 2], 0.9],
+              17, ["*", ["coalesce", ["get", "width_m"], 2], 1.35],
+              19, ["*", ["coalesce", ["get", "width_m"], 2], 2.0]
+            ],
+            "line-opacity": 0.98,
             ...((th as any).pathDash ? { "line-dasharray": [2, 1.4] } : {})
           }
         });
+        // User-painted buildings (polygons in the paths collection)
+        if (!m.getLayer("user-buildings-fill")) {
+          m.addLayer({
+            id: "user-buildings-fill", type: "fill", source: "campus-paths", minzoom: 13,
+            filter: ["all", ["==", ["geometry-type"], "Polygon"], ["==", ["get", "kind"], "building"]],
+            paint: {
+              "fill-color": ["coalesce", ["get", "color"], "#e8e6e3"],
+              "fill-opacity": 0.95
+            }
+          });
+          m.addLayer({
+            id: "user-buildings-3d", type: "fill-extrusion", source: "campus-paths", minzoom: 14,
+            filter: ["all", ["==", ["geometry-type"], "Polygon"], ["==", ["get", "kind"], "building"]],
+            paint: {
+              "fill-extrusion-color": ["coalesce", ["get", "color"], "#e8e6e3"],
+              "fill-extrusion-height": ["*", ["coalesce", ["get", "levels"], 1], 3.2],
+              "fill-extrusion-opacity": 1,
+              "fill-extrusion-base": 0
+            }
+          });
+        }
         m.addLayer({
           id: "campus-path-labels", type: "symbol", source: "campus-paths", minzoom: 15,
           layout: {
@@ -711,7 +741,7 @@ export default function MapView(props: MapViewProps) {
       const p = propsRef.current;
       if (e.defaultPrevented) return;
       const mode = p.editMode || "navigate";
-      if (mode === "draw-path") {
+      if (mode === "draw-path" || mode === "paint") {
         p.onDrawClick?.(e.lngLat.lng, e.lngLat.lat);
         return;
       }
@@ -762,7 +792,7 @@ export default function MapView(props: MapViewProps) {
 
     map.on("dblclick", (e: any) => {
       const p = propsRef.current;
-      if ((p.editMode || "navigate") === "draw-path") {
+      if ((p.editMode || "navigate") === "draw-path" || (p.editMode || "navigate") === "paint") {
         e.preventDefault();
         p.onDrawDoubleClick?.();
       }
@@ -826,6 +856,19 @@ export default function MapView(props: MapViewProps) {
     if (m.getLayer("poi-icons")) m.setFilter("poi-icons", filter);
 
     const pathsOnly = p.basemapId === "paths-only";
+    const guide = !!p.paintGuide;
+    if (guide) {
+      for (const id of ["road-network", "road-case", "campus-path-lines", "campus-path-case", "stack-transport-fill"]) {
+        if (!m.getLayer(id)) continue;
+        try {
+          if (id.includes("case")) m.setPaintProperty(id, "line-width", 1.2);
+          else m.setPaintProperty(id, "line-width", 1.5);
+          m.setPaintProperty(id, "line-opacity", 0.55);
+          m.setLayoutProperty(id, "visibility", "visible");
+        } catch { /* ignore */ }
+      }
+    }
+
     if (m.getLayer("road-network")) m.setLayoutProperty("road-network", "visibility", pathsOnly ? "none" : (p.showRoads ? "visible" : "none"));
     if (m.getLayer("road-case")) m.setLayoutProperty("road-case", "visibility", pathsOnly ? "none" : (p.showRoads ? "visible" : "none"));
     if (m.getLayer("road-labels")) m.setLayoutProperty("road-labels", "visibility", pathsOnly ? "none" : (p.showRoads ? "visible" : "none"));
