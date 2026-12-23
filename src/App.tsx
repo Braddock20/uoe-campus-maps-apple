@@ -38,6 +38,8 @@ export default function App() {
   const [paintFloors, setPaintFloors] = useState(1);
   const [paintGuide, setPaintGuide] = useState(true);
   const [paintFreehand, setPaintFreehand] = useState(true);
+  /** User brush size in metres (overrides brush default when set) */
+  const [paintSize, setPaintSize] = useState(3);
   const [paintCollapsed, setPaintCollapsed] = useState(false);
   const [mapFrozen, setMapFrozen] = useState(false);
   const [draftCoords, setDraftCoords] = useState<[number, number][]>([]);
@@ -374,6 +376,20 @@ export default function App() {
   }, []);
 
   
+  const onPaintStrokeEnd = useCallback((coords: [number, number][]) => {
+    if (!coords.length) return;
+    setDraftCoords(prev => {
+      // continue the same draft line across lifts (pause & resume)
+      if (!prev.length) return coords;
+      const out = prev.slice();
+      for (const c of coords) {
+        const last = out[out.length - 1];
+        if (!last || last[0] !== c[0] || last[1] !== c[1]) out.push(c);
+      }
+      return out;
+    });
+  }, []);
+
   const onPaintMove = useCallback((lon: number, lat: number) => {
     setDraftCoords(prev => {
       if (prev.length) {
@@ -442,7 +458,7 @@ export default function App() {
         barrier: brush.barrier,
         kind: brush.id,
         color: brush.color,
-        width_m: brush.widthM,
+        width_m: paintSize,
         user: true,
         source: "user-paint",
       };
@@ -475,7 +491,7 @@ export default function App() {
       })();
       return [];
     });
-  }, [userPaths, persistUserPaths, paintBrush, paintFloors]);
+  }, [userPaths, persistUserPaths, paintBrush, paintFloors, paintSize]);
 
   const onDrawDoubleClick = useCallback(() => {
     onFinishPath();
@@ -804,7 +820,7 @@ export default function App() {
         collapsed={paintCollapsed}
         onCollapsed={setPaintCollapsed}
         brushId={paintBrush}
-        onBrush={(id) => { setPaintBrush(id); }}
+        onBrush={(id) => { setPaintBrush(id); setPaintSize(brushById(id).widthM); }}
         onClose={() => { setPaintCollapsed(false); onEditMode("navigate"); }}
         floors={paintFloors}
         onFloors={setPaintFloors}
@@ -826,6 +842,8 @@ export default function App() {
         status={editStatus}
         freehand={paintFreehand}
         onFreehand={setPaintFreehand}
+        size={paintSize}
+        onSize={setPaintSize}
       />
       {editMode === "paint" && (
         <button
@@ -1072,8 +1090,9 @@ export default function App() {
             paintFreehand={paintFreehand}
             mapFrozen={mapFrozen}
             onPaintMove={onPaintMove}
+            onPaintStrokeEnd={onPaintStrokeEnd}
             paintColor={brushById(paintBrush).color}
-            paintWidthM={brushById(paintBrush).widthM}
+            paintWidthM={paintSize}
             draftCoords={draftCoords}
             onDrawClick={onDrawClick}
             onDrawDoubleClick={onDrawDoubleClick}

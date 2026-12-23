@@ -19,6 +19,8 @@ export interface PaintToolboxProps {
   status?: string;
   freehand: boolean;
   onFreehand: (v: boolean) => void;
+  size: number;
+  onSize: (n: number) => void;
 }
 
 export default function PaintToolbox(p: PaintToolboxProps) {
@@ -79,6 +81,21 @@ export default function PaintToolbox(p: PaintToolboxProps) {
           <input type="checkbox" checked={p.guide} onChange={e => p.onGuide(e.target.checked)} />
           Guide
         </label>
+      </div>
+
+      <div className="paint-size-row">
+        <span>Thickness</span>
+        <button type="button" className="paint-size-btn" onClick={() => p.onSize(Math.max(0.8, +(p.size - 1).toFixed(1)))}>−</button>
+        <input
+          type="range"
+          min={0.8}
+          max={24}
+          step={0.5}
+          value={p.size}
+          onChange={e => p.onSize(Number(e.target.value))}
+        />
+        <button type="button" className="paint-size-btn" onClick={() => p.onSize(Math.min(24, +(p.size + 1).toFixed(1)))}>+</button>
+        <b>{p.size.toFixed(1)}</b>
       </div>
 
       <div className="paint-scroll">

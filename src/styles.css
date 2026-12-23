@@ -826,3 +826,22 @@ footer { font-size: 10px; color: #9aa0a6; line-height: 1.5; }
 .map-wrap.edit-paint .maplibregl-canvas {
   cursor: crosshair;
 }
+
+.paint-size-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 10px;
+  font-size: 12px;
+  color: #3a3a3c;
+}
+.paint-size-row input[type="range"] {
+  flex: 1;
+  accent-color: #1c1c1e;
+}
+.paint-size-btn {
+  width: 32px; height: 32px; border: none; border-radius: 10px;
+  background: rgba(0,0,0,0.06); font-size: 18px; font-weight: 700;
+  cursor: pointer; line-height: 1;
+}
+.paint-size-row b { min-width: 28px; text-align: right; font-size: 12px; }

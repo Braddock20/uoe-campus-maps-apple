@@ -848,17 +848,68 @@ export default function MapView(props: MapViewProps) {
       }
     });
 
-    // ---- Freehand paint via pointer events on the canvas (works on phone + desktop)
-    // Freeze (props.mapFrozen) keeps pan locked so drawing never fights the map.
+    // ---- Fast freehand: local buffer + direct GeoJSON setData (no React per-point)
     let painting = false;
-    let lastPaintAt = 0;
+    let stroke: [number, number][] = [];
+    let raf = 0;
+    let needsFlush = false;
     const canvas = map.getCanvas();
-    const toLngLat = (clientX: number, clientY: number) => {
+    const toLngLat = (clientX: number, clientY: number): [number, number] => {
       const rect = canvas.getBoundingClientRect();
-      const x = clientX - rect.left;
-      const y = clientY - rect.top;
-      const ll = map.unproject([x, y]);
-      return [ll.lng, ll.lat] as [number, number];
+      const ll = map.unproject([clientX - rect.left, clientY - rect.top]);
+      return [ll.lng, ll.lat];
+    };
+    const strokeGeo = () => {
+      if (stroke.length >= 2) {
+        return {
+          type: "FeatureCollection" as const,
+          features: [{
+            type: "Feature" as const,
+            properties: {},
+            geometry: { type: "LineString" as const, coordinates: stroke }
+          }]
+        };
+      }
+      if (stroke.length === 1) {
+        return {
+          type: "FeatureCollection" as const,
+          features: [{
+            type: "Feature" as const,
+            properties: {},
+            geometry: { type: "Point" as const, coordinates: stroke[0] }
+          }]
+        };
+      }
+      return { type: "FeatureCollection" as const, features: [] };
+    };
+    const flushStroke = () => {
+      raf = 0;
+      needsFlush = false;
+      const src = map.getSource("draft-path") as GeoJSONSource | undefined;
+      if (src) src.setData(strokeGeo() as any);
+    };
+    const queueFlush = () => {
+      needsFlush = true;
+      if (!raf) raf = requestAnimationFrame(flushStroke);
+    };
+    const styleBrush = () => {
+      const p = propsRef.current;
+      const color = p.paintColor || "#f5f4f2";
+      const widthM = p.paintWidthM ?? 3;
+      const px = Math.max(4, Math.min(48, widthM * 2.4));
+      if (map.getLayer("draft-path-line")) {
+        map.setPaintProperty("draft-path-line", "line-color", color);
+        map.setPaintProperty("draft-path-line", "line-width", px);
+        map.setPaintProperty("draft-path-line", "line-opacity", 1);
+      }
+      if (map.getLayer("draft-path-case")) {
+        map.setPaintProperty("draft-path-case", "line-color", color);
+        map.setPaintProperty("draft-path-case", "line-width", px + 5);
+        map.setPaintProperty("draft-path-case", "line-opacity", 0.18);
+      }
+      if (map.getLayer("draft-path-points")) {
+        map.setPaintProperty("draft-path-points", "circle-opacity", 0);
+      }
     };
     const applyFreeze = () => {
       const frozen = !!(propsRef.current as any).mapFrozen;
@@ -866,17 +917,13 @@ export default function MapView(props: MapViewProps) {
       if (lock) {
         map.dragPan.disable();
         map.dragRotate.disable();
-        try { map.touchZoomRotate.disableRotation(); } catch { /* ignore */ }
-        // keep scroll/pinch zoom available when locked? user wanted freeze for draw only
-        // leave scrollZoom alone when locked so they can still zoom; pan is the problem
         canvas.style.touchAction = "none";
         canvas.style.cursor = "crosshair";
       } else {
         map.dragPan.enable();
         map.dragRotate.enable();
-        try { map.touchZoomRotate.enableRotation(); } catch { /* ignore */ }
-        try { map.touchZoomRotate.enable(); } catch { /* ignore */ }
-        try { map.scrollZoom.enable(); } catch { /* ignore */ }
+        try { map.touchZoomRotate.enable(); } catch { /* */ }
+        try { map.scrollZoom.enable(); } catch { /* */ }
         canvas.style.touchAction = "";
         canvas.style.cursor = (propsRef.current.editMode === "paint") ? "crosshair" : "";
       }
@@ -885,47 +932,60 @@ export default function MapView(props: MapViewProps) {
 
     const onPtrDown = (ev: PointerEvent) => {
       const p = propsRef.current;
-      // Draw ONLY while Locked. If unlocked, do nothing so MapLibre can pan/zoom.
       if ((p.editMode || "navigate") !== "paint") return;
       if (!p.paintFreehand) return;
       if (!p.mapFrozen) return;
       if (ev.pointerType === "touch" && (ev as any).isPrimary === false) return;
       painting = true;
-      lastPaintAt = 0;
-      try { canvas.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
+      stroke = [];
+      styleBrush();
+      try { canvas.setPointerCapture(ev.pointerId); } catch { /* */ }
       map.dragPan.disable();
       map.dragRotate.disable();
       p.onPaintStart?.();
-      const [lon, lat] = toLngLat(ev.clientX, ev.clientY);
-      p.onPaintMove?.(lon, lat);
+      stroke.push(toLngLat(ev.clientX, ev.clientY));
+      queueFlush();
       ev.preventDefault();
     };
     const onPtrMove = (ev: PointerEvent) => {
       if (!painting) return;
       const p = propsRef.current;
       if ((p.editMode || "navigate") !== "paint" || !p.paintFreehand || !p.mapFrozen) return;
-      const now = performance.now();
-      if (now - lastPaintAt < 24) return;
-      lastPaintAt = now;
-      const [lon, lat] = toLngLat(ev.clientX, ev.clientY);
-      p.onPaintMove?.(lon, lat);
+      const pt = toLngLat(ev.clientX, ev.clientY);
+      if (stroke.length) {
+        const [a, b] = stroke[stroke.length - 1];
+        // ~25cm threshold — denser for natural curves, still light
+        const dlon = (pt[0] - a) * 111320 * Math.cos((pt[1] * Math.PI) / 180);
+        const dlat = (pt[1] - b) * 110540;
+        if (Math.hypot(dlon, dlat) < 0.25) return;
+      }
+      stroke.push(pt);
+      queueFlush();
       ev.preventDefault();
     };
     const onPtrUp = (ev: PointerEvent) => {
       if (!painting) return;
       painting = false;
-      try { canvas.releasePointerCapture(ev.pointerId); } catch { /* ignore */ }
+      try { canvas.releasePointerCapture(ev.pointerId); } catch { /* */ }
+      if (raf) { cancelAnimationFrame(raf); flushStroke(); }
+      const final = stroke.slice();
+      stroke = [];
+      // Push whole stroke to React once (save/undo), not every pixel
+      if (final.length) {
+        propsRef.current.onPaintStrokeEnd?.(final);
+        // also append via onPaintMove for compatibility if stroke end missing
+        if (!propsRef.current.onPaintStrokeEnd) {
+          for (const c of final) propsRef.current.onPaintMove?.(c[0], c[1]);
+        }
+      }
       propsRef.current.onPaintEnd?.();
       applyFreeze();
     };
-    // Default: allow pan. Freeze effect sets touch-action none only when locked.
     canvas.style.touchAction = "";
     canvas.addEventListener("pointerdown", onPtrDown, { passive: false });
     canvas.addEventListener("pointermove", onPtrMove, { passive: false });
     canvas.addEventListener("pointerup", onPtrUp);
     canvas.addEventListener("pointercancel", onPtrUp);
-
-
 
     map.on("mouseenter", "poi-icons", () => { map.getCanvas().style.cursor = "pointer"; });
     map.on("mouseleave", "poi-icons", () => { map.getCanvas().style.cursor = ""; });
@@ -1039,7 +1099,7 @@ export default function MapView(props: MapViewProps) {
       const color = p.paintColor || "#f5f4f2";
       const widthM = p.paintWidthM ?? 2.5;
       // pixel width from metres-ish scale at campus zooms
-      const px = Math.max(3, Math.min(28, widthM * 2.2));
+      const px = Math.max(4, Math.min(48, widthM * 2.4));
       if (m.getLayer("draft-path-line")) {
         m.setPaintProperty("draft-path-line", "line-color", color);
         m.setPaintProperty("draft-path-line", "line-width", px);
